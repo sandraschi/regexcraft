@@ -1,0 +1,25 @@
+[package]
+name = "regexcraft-app"
+description = "L3 Native Desktop Studio for RegexCraft (Tracer, Groups table, Backtrack lab, Pipeline, Test-gen, Assistant)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "regexcraft-app"
+path = "src/main.rs"
+
+[dependencies]
+eframe.workspace = true
+egui.workspace = true
+regexcraft-core = { path = "../regexcraft-core" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true
+
+[lints]
+workspace = true

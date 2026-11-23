@@ -1,0 +1,449 @@
+//! RegexCraft L2 CLI & MCP `2026-07-28` stdio server.
+#![forbid(unsafe_code)]
+
+use clap::{Parser, Subcommand};
+use regexcraft_core::{default_db_path, Command, RegexEngine, APP_VERSION};
+use serde_json::{json, Value};
+use std::io::{self, BufRead, Write};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "regexcraft-mcp",
+    version,
+    about = "RegexCraft offline regex tracer, group table, backtracking lab, byte pipeline, and test-case generator"
+)]
+pub struct Cli {
+    /// Emit structured JSON output
+    #[arg(long, global = true, default_value_t = false)]
+    pub json: bool,
+
+    /// Optional SQLite database file path override
+    #[arg(long, global = true)]
+    pub db: Option<PathBuf>,
+
+    /// Launch MCP 2026-07-28 JSON-RPC server on stdio
+    #[arg(long, global = true, default_value_t = false)]
+    pub mcp: bool,
+
+    #[command(subcommand)]
+    pub subcommand: Option<CliSub>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CliSub {
+    /// Run MCP 2026-07-28 JSON-RPC server on stdio
+    Mcp,
+    /// Show RegexCraft engine status
+    Status,
+    /// Show full engine summary (active pattern, risk, supported pipeline steps)
+    Summary,
+    /// Trace pattern execution step by step with span positions
+    Trace {
+        #[arg(long)]
+        pattern: String,
+        #[arg(long, default_value = "")]
+        haystack: String,
+        #[arg(long, default_value_t = 512)]
+        max_steps: usize,
+    },
+    /// Extract the capture-group table for the leftmost match
+    Extract {
+        #[arg(long)]
+        pattern: String,
+        #[arg(long, default_value = "")]
+        haystack: String,
+    },
+    /// Check a pattern for catastrophic-backtracking risk with an evil-input probe
+    Backtrack {
+        #[arg(long)]
+        pattern: String,
+    },
+    /// Run chained byte-pipeline steps (base64, hex, gzip, url, json)
+    Pipeline {
+        #[arg(long, default_value = "")]
+        input: String,
+        #[arg(long, default_value = "base64-encode")]
+        steps: String,
+    },
+    /// Generate matching and near-miss test strings for a pattern
+    GenTests {
+        #[arg(long)]
+        pattern: String,
+        #[arg(long, default_value_t = 5)]
+        count: usize,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
+    /// Save the active pattern and haystack under a name
+    Save {
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        pattern: String,
+        #[arg(long, default_value = "")]
+        haystack: String,
+    },
+    /// List saved pattern sessions
+    ListSaves,
+    /// Load a saved pattern session by name
+    Load {
+        #[arg(long)]
+        name: String,
+    },
+}
+
+fn main() {
+    let cli = Cli::parse();
+    let db_path = cli.db.unwrap_or_else(default_db_path);
+    let mut engine = RegexEngine::open_or_seed(&db_path).unwrap_or_default();
+
+    if cli.mcp || matches!(cli.subcommand, Some(CliSub::Mcp)) {
+        run_mcp_stdio(&mut engine, &db_path);
+        return;
+    }
+
+    let cmd = match cli.subcommand.unwrap_or(CliSub::Status) {
+        CliSub::Mcp | CliSub::Status => Command::Status,
+        CliSub::Summary => Command::Summary,
+        CliSub::Trace {
+            pattern,
+            haystack,
+            max_steps,
+        } => Command::TraceRegex {
+            pattern,
+            haystack,
+            max_steps,
+        },
+        CliSub::Extract { pattern, haystack } => Command::ExtractGroups { pattern, haystack },
+        CliSub::Backtrack { pattern } => Command::CheckBacktrack { pattern },
+        CliSub::Pipeline { input, steps } => Command::RunPipeline { input, steps },
+        CliSub::GenTests {
+            pattern,
+            count,
+            seed,
+        } => Command::GenTests {
+            pattern,
+            count,
+            seed,
+        },
+        CliSub::Save {
+            name,
+            pattern,
+            haystack,
+        } => Command::SaveSession {
+            name,
+            pattern,
+            haystack,
+        },
+        CliSub::ListSaves => Command::ListSaves,
+        CliSub::Load { name } => Command::LoadSave { name },
+    };
+
+    match cmd.dispatch(&mut engine, &db_path) {
+        Ok(val) => {
+            let _ = engine.save_db(&db_path);
+            let out = serde_json::to_string_pretty(&val).unwrap_or_else(|_| "{}".to_string());
+            println!("{out}");
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+pub fn handle_mcp_request(req: &Value, engine: &mut RegexEngine, db_path: &Path) -> Option<Value> {
+    let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+    let id = req.get("id").cloned();
+
+    if method.starts_with("notifications/") {
+        return None;
+    }
+    let req_id = id?;
+
+    match method {
+        "initialize" => Some(json!({
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "protocolVersion": "2026-07-28",
+                "capabilities": { "tools": { "listChanged": false } },
+                "serverInfo": {
+                    "name": "regexcraft-mcp",
+                    "version": APP_VERSION
+                }
+            }
+        })),
+        "tools/list" => Some(json!({
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "tools": mcp_tools_schema()
+            }
+        })),
+        "tools/call" => {
+            let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
+            let name = params.get("name").and_then(Value::as_str).unwrap_or("");
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+
+            let cmd_res = match name {
+                "regex_status" => Command::Status.dispatch(engine, db_path),
+                "regex_summary" => Command::Summary.dispatch(engine, db_path),
+                "trace_regex" => {
+                    let pattern = args
+                        .get("pattern")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let haystack = args
+                        .get("haystack")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let max_steps =
+                        args.get("max_steps").and_then(Value::as_u64).unwrap_or(512) as usize;
+                    Command::TraceRegex {
+                        pattern,
+                        haystack,
+                        max_steps,
+                    }
+                    .dispatch(engine, db_path)
+                }
+                "extract_groups" => {
+                    let pattern = args
+                        .get("pattern")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let haystack = args
+                        .get("haystack")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    Command::ExtractGroups { pattern, haystack }.dispatch(engine, db_path)
+                }
+                "check_backtracking" => {
+                    let pattern = args
+                        .get("pattern")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    Command::CheckBacktrack { pattern }.dispatch(engine, db_path)
+                }
+                "run_pipeline" => {
+                    let input = args
+                        .get("input")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let steps = args
+                        .get("steps")
+                        .and_then(Value::as_str)
+                        .unwrap_or("base64-encode")
+                        .to_string();
+                    Command::RunPipeline { input, steps }.dispatch(engine, db_path)
+                }
+                "gen_tests" => {
+                    let pattern = args
+                        .get("pattern")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let count = args.get("count").and_then(Value::as_u64).unwrap_or(5) as usize;
+                    let seed = args.get("seed").and_then(Value::as_u64).unwrap_or(42);
+                    Command::GenTests {
+                        pattern,
+                        count,
+                        seed,
+                    }
+                    .dispatch(engine, db_path)
+                }
+                "save_session" => {
+                    let name = args
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let pattern = args
+                        .get("pattern")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let haystack = args
+                        .get("haystack")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    Command::SaveSession {
+                        name,
+                        pattern,
+                        haystack,
+                    }
+                    .dispatch(engine, db_path)
+                }
+                "list_saves" => Command::ListSaves.dispatch(engine, db_path),
+                "load_save" => {
+                    let name = args
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    Command::LoadSave { name }.dispatch(engine, db_path)
+                }
+                other => Err(regexcraft_core::RegexError::InvalidInput(format!(
+                    "Unknown tool '{other}'"
+                ))),
+            };
+
+            match cmd_res {
+                Ok(val) => {
+                    let _ = engine.save_db(db_path);
+                    let text = serde_json::to_string_pretty(&val).unwrap_or_default();
+                    Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {
+                            "content": [{ "type": "text", "text": text }],
+                            "isError": false
+                        }
+                    }))
+                }
+                Err(e) => Some(json!({
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "content": [{ "type": "text", "text": e.to_string() }],
+                        "isError": true
+                    }
+                })),
+            }
+        }
+        _ => Some(json!({
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": { "code": -32601, "message": format!("Method not found: {method}") }
+        })),
+    }
+}
+
+fn mcp_tools_schema() -> Value {
+    json!([
+        { "name": "regex_status", "description": "Get RegexCraft engine status and the active pattern.", "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "regex_summary", "description": "Return the active pattern, its backtracking risk, and supported pipeline steps.", "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "trace_regex", "description": "Trace pattern execution step by step with per-step span positions.", "inputSchema": { "type": "object", "properties": { "pattern": { "type": "string" }, "haystack": { "type": "string" }, "max_steps": { "type": "integer" } }, "required": ["pattern", "haystack"] } },
+        { "name": "extract_groups", "description": "Extract the capture-group table (names, spans, values) for the leftmost match.", "inputSchema": { "type": "object", "properties": { "pattern": { "type": "string" }, "haystack": { "type": "string" } }, "required": ["pattern", "haystack"] } },
+        { "name": "check_backtracking", "description": "Score a pattern for catastrophic-backtracking risk with a capped evil-input probe.", "inputSchema": { "type": "object", "properties": { "pattern": { "type": "string" } }, "required": ["pattern"] } },
+        { "name": "run_pipeline", "description": "Run chained byte-pipeline steps (base64, hex, gzip, url, json pretty/compact).", "inputSchema": { "type": "object", "properties": { "input": { "type": "string" }, "steps": { "type": "string" } }, "required": ["input", "steps"] } },
+        { "name": "gen_tests", "description": "Generate matching and near-miss test strings for a pattern.", "inputSchema": { "type": "object", "properties": { "pattern": { "type": "string" }, "count": { "type": "integer" }, "seed": { "type": "integer" } }, "required": ["pattern"] } },
+        { "name": "save_session", "description": "Save a named pattern and haystack session to SQLite.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "pattern": { "type": "string" }, "haystack": { "type": "string" } }, "required": ["name", "pattern", "haystack"] } },
+        { "name": "list_saves", "description": "List saved pattern sessions.", "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "load_save", "description": "Load a saved pattern session by name.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] } }
+    ])
+}
+
+fn run_mcp_stdio(engine: &mut RegexEngine, db_path: &Path) {
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
+    for line in stdin.lock().lines() {
+        let Ok(raw) = line else { break };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(req) = serde_json::from_str::<Value>(trimmed) else {
+            continue;
+        };
+        if let Some(resp) = handle_mcp_request(&req, engine, db_path) {
+            if let Ok(s) = serde_json::to_string(&resp) {
+                let _ = writeln!(stdout, "{s}");
+                let _ = stdout.flush();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_db() -> PathBuf {
+        let mut p = std::env::temp_dir();
+        p.push(format!("regexcraft_mcp_test_{}.db", std::process::id()));
+        p
+    }
+
+    #[test]
+    fn mcp_initialize_and_tools_list_return_10_tools() {
+        let mut eng = RegexEngine::default();
+        let db = temp_db();
+        let init = handle_mcp_request(
+            &json!({"jsonrpc":"2.0","id":1,"method":"initialize"}),
+            &mut eng,
+            &db,
+        );
+        assert!(init.is_some());
+
+        let list = handle_mcp_request(
+            &json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}),
+            &mut eng,
+            &db,
+        )
+        .unwrap_or_default();
+        let tools = list["result"]["tools"]
+            .as_array()
+            .map(Vec::len)
+            .unwrap_or(0);
+        assert_eq!(tools, 10);
+        let _ = std::fs::remove_file(&db);
+    }
+
+    #[test]
+    fn mcp_tools_call_executes_trace_extract_and_backtrack() {
+        let mut eng = RegexEngine::default();
+        let db = temp_db();
+
+        let trace = handle_mcp_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": { "name": "trace_regex", "arguments": { "pattern": "\\w+", "haystack": "hi 42" } }
+            }),
+            &mut eng,
+            &db,
+        )
+        .unwrap_or_default();
+        assert_eq!(trace["result"]["isError"], false);
+
+        let extract = handle_mcp_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": { "name": "extract_groups", "arguments": { "pattern": "(\\w+)@(\\w+)", "haystack": "a@b" } }
+            }),
+            &mut eng,
+            &db,
+        )
+        .unwrap_or_default();
+        assert_eq!(extract["result"]["isError"], false);
+
+        let backtrack = handle_mcp_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": { "name": "check_backtracking", "arguments": { "pattern": "(a+)+$" } }
+            }),
+            &mut eng,
+            &db,
+        )
+        .unwrap_or_default();
+        assert_eq!(backtrack["result"]["isError"], false);
+        let _ = std::fs::remove_file(&db);
+    }
+}

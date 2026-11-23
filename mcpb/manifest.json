@@ -1,0 +1,19 @@
+{
+  "manifest_version": "0.2",
+  "name": "regexcraft",
+  "version": "0.1.0",
+  "description": "Offline regex workbench: step execution tracer, capture-group table, backtracking risk lab, chained byte pipeline, and seeded test-case generator",
+  "author": {
+    "name": "Sandra Schipal",
+    "url": "https://github.com/sandraschi/regexcraft"
+  },
+  "license": "MIT OR Apache-2.0",
+  "server": {
+    "type": "binary",
+    "entry_point": "regexcraft-mcp.exe",
+    "mcp_config": {
+      "command": "${__dirname}/regexcraft-mcp.exe",
+      "args": ["--mcp"]
+    }
+  }
+}

@@ -1,0 +1,2 @@
+# One domain asset per line: relative-path min-bytes
+assets/regex.svg 100
