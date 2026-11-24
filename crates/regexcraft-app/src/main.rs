@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod app;
+mod help_view;
 mod llm_settings;
 mod subapps;
 

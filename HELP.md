@@ -1,27 +1,74 @@
-# RegexCraft Help & User Guide
+# RegexCraft User Guide
 
-## Get Started
+## What Is RegexCraft?
 
-**What is RegexCraft?**
-RegexCraft is a 3-tier Pure-Rust ArtCraft workbench for regular expressions: a step execution tracer, a capture-group table, a catastrophic-backtracking lab, a chained byte pipeline, and a seeded test-case generator.
+RegexCraft is an offline desktop workshop for writing, testing, and debugging regular expressions (text search patterns) without pasting private logs or data into a website. It also includes a CyberChef-style **Byte Pipeline** for quick base64, hex, gzip, URL, and JSON encoding/decoding, plus an optional local or cloud **LLM Assistant** that can explain or rewrite your active pattern.
 
-It provides 6 integrated sub-app workbenches in the left sidebar:
-1. **Pattern Tracer** -- incremental execution trace over the haystack with per-step positions and live match spans.
-2. **Groups Table** -- capture-group names, spans, and values for the leftmost match, plus named saved sessions.
-3. **Backtrack Lab** -- risk score (`low` / `medium` / `high`) with reasons and a capped evil-input probe.
-4. **Byte Pipeline** -- chained transforms (`base64`, `hex`, `gzip`, `URL`, `JSON pretty/compact`) applied in order.
-5. **Test Generator** -- matching strings that must match plus near-miss strings that must not match.
-6. **Assistant & Help** -- local-first Chat and 6-tab interactive documentation.
+### Plain-English Glossary
 
-## Functions
+| Term | What it means |
+|---|---|
+| **Pattern (Regex)** | The search rule you write, e.g. `(\w+)@(\w+)\.(\w+)` to match an email address. |
+| **Haystack** | The sample text you are searching inside (like finding a needle in a haystack). |
+| **Capture Group** | Anything inside parentheses `(...)`. Lets you pull out parts of a match like username and domain. Named groups use `(?P<name>...)`. |
+| **Backtracking / ReDoS** | When a badly written regex retries millions of combinations on non-matching text and freezes an app or server. |
+| **Byte Pipeline** | A chain of transforms (`base64-decode, gzip-decompress, json-pretty`) to unwrap encoded data before searching it. |
 
-- **Pattern Tracer**: any valid pattern plus any haystack; the trace walks every character boundary and marks match spans.
-- **Groups Table**: named groups use `(?P<name>...)` syntax; numbered groups follow match order.
-- **Backtrack Lab**: nested unbounded quantifiers score `high`; overlapping alternations and adjacent quantified atoms score `medium`.
-- **Byte Pipeline**: `gzip-compress` emits base64 text so compressed bytes stay chainable; `gzip-decompress` expects that form.
-- **SQLite Persistence**: Auto-saves the active pattern and haystack plus named sessions to `%LOCALAPPDATA%\regexcraft\regexcraft.db` (or `--db <PATH>`).
+---
 
-## Usage
+## The 6 Workbenches in the Sidebar
+
+### 1. Pattern Tracer
+Walks through your **Haystack** character by character and shows how many matches were found, the exact start/end byte positions, and whether each character is scanning, starting a match, consuming characters, or ending a match.
+- Tip: Use **Modify -> Anchor Pattern** to wrap your pattern in `\A(?:...)\z` when testing full-string matches.
+
+### 2. Groups Table & Saved Sessions
+Lists every captured `(...)` group (both numbered and named `(?P<name>...)`) for the leftmost match, with its byte span and extracted text.
+- You can name and save any pattern + haystack pair to the local SQLite database (`%LOCALAPPDATA%\regexcraft\regexcraft.db`) and reload it later.
+
+### 3. Backtrack Lab (ReDoS Risk Check)
+Inspects your pattern's syntax tree and runs a safe, capped timing probe to catch catastrophic backtracking before it hits production:
+- `high`: nested unbounded quantifiers such as `(a+)+` or `(.*a){2,}` -- rewrite before shipping.
+- `medium`: overlapping alternations such as `(a|ab)+` or adjacent quantified atoms -- tighten branches.
+- `low`: no obvious catastrophic-backtracking structure detected.
+
+### 4. Byte Pipeline
+Chains text and byte transforms in order (comma-separated in the **Steps** box):
+- `base64-encode` / `base64-decode`
+- `hex-encode` / `hex-decode`
+- `gzip-compress` / `gzip-decompress` (uses base64 text representation so compressed bytes stay chainable)
+- `url-encode` / `url-decode`
+- `json-pretty` / `json-compact`
+
+Example: input `{"user":"alice","ok":true}`, steps `json-pretty, base64-encode`.
+
+### 5. Test Generator
+Given a pattern, a **Count** (1-32), and a **Seed**, automatically builds:
+- **Matching strings** verified to match your pattern.
+- **Near-miss strings** verified NOT to match your pattern.
+
+Use the same seed to reproduce the exact same test fixtures.
+
+### 6. Assistant & Help (Chat, LLM Setup, User Guide)
+- **LLM Setup** (`Edit -> LLM Setup...`): pick a local Ollama or LM Studio model (with live model discovery and Ollama VRAM management) or a cloud BYOK provider (OpenAI, Anthropic, DeepSeek, Meta, OpenRouter, Custom). Config is shared across Craft apps in `~/.craft/ai_config.json`.
+- **Chat**: sends your active pattern and haystack as context to your configured LLM so you can ask "why doesn't this match?" or "rewrite this without nested quantifiers".
+- **Help (`F1`)**: interactive 6-tab guide with one-click example buttons that load patterns and pipelines straight into the workbench.
+
+---
+
+## Common Regex Recipes
+
+| Goal | Pattern |
+|---|---|
+| Email address | `(?P<user>[A-Za-z0-9._%+-]+)@(?P<host>[A-Za-z0-9.-]+)\.(?P<tld>[A-Za-z]{2,})` |
+| ISO date (`YYYY-MM-DD`) | `(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})` |
+| Log line | `(?P<date>\d{4}-\d{2}-\d{2}) \[(?P<level>INFO|WARN|ERROR)\] (?P<msg>.+)` |
+| IPv4 address | `\b(?:\d{1,3}\.){3}\d{1,3}\b` |
+| Hex color | `#(?P<r>[0-9a-fA-F]{2})(?P<g>[0-9a-fA-F]{2})(?P<b>[0-9a-fA-F]{2})` |
+
+---
+
+## CLI & MCP Usage (`regexcraft-mcp`)
 
 ### CLI
 ```powershell
@@ -35,20 +82,24 @@ regexcraft-mcp gen-tests --pattern "[a-z]+@[a-z]+" --count 5 --seed 42
 regexcraft-mcp save --name welcome --pattern "(\w+)@(\w+)" --haystack "alice@example"
 regexcraft-mcp list-saves
 regexcraft-mcp load --name welcome
+
+# Fleet LLM setup from CLI
+regexcraft-mcp llm status
+regexcraft-mcp llm list --provider ollama
+regexcraft-mcp llm use --provider ollama --model gemma4:12b
+regexcraft-mcp llm test
 ```
 
 ### MCP Server (`2026-07-28` stdio)
 ```powershell
 regexcraft-mcp --mcp
 ```
-Exposes 10 MCP tools: `regex_status`, `regex_summary`, `trace_regex`, `extract_groups`, `check_backtracking`, `run_pipeline`, `gen_tests`, `save_session`, `list_saves`, and `load_save`.
+Exposes **16 MCP tools**:
+- **Regex workbench (10):** `regex_status`, `regex_summary`, `trace_regex`, `extract_groups`, `check_backtracking`, `run_pipeline`, `gen_tests`, `save_session`, `list_saves`, `load_save`
+- **Fleet LLM setup (6):** `regexcraft_llm_status`, `regexcraft_llm_list_models`, `regexcraft_llm_select`, `regexcraft_llm_set_key`, `regexcraft_llm_evict`, `regexcraft_llm_test`
 
-## Tips
-
-- Anchor test patterns with `\A` and `\z` (or use the Modify menu) to see full-string behavior in the Tracer.
-- Probe suspicious patterns in the Backtrack Lab before using them on untrusted log input.
-- Press `Ctrl+K` for the Command Palette, `F1` for Help, and `Ctrl+MouseWheel` to zoom the UI.
-
-## Other Crafts
-
-RegexCraft is part of the `sandraschi` Pure-Rust ArtCraft ecosystem alongside `logiccraft`, `graphcraft`, `mathcraft`, `robotcraft`, `smbcraft`, `gamecraft`, and `lenscraft`.
+## Keyboard Shortcuts
+- `Ctrl + K`: Command Palette
+- `F1`: User Guide
+- `Ctrl + Mouse Wheel`: Zoom UI (75% to 175%)
+- `Enter` (in Chat): Send message

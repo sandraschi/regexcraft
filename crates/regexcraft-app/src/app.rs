@@ -1,5 +1,6 @@
 //! RegexCraft L3 Native Desktop Studio (`eframe` / `egui` 0.37).
 
+use crate::help_view;
 use crate::llm_settings::LlmSettingsState;
 use crate::subapps;
 use eframe::egui::{self, Color32, RichText};
@@ -11,7 +12,6 @@ use regexcraft_core::{
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 
-const HELP_MD: &str = include_str!("../../../HELP.md");
 const ATTRIBUTION_MD: &str = include_str!("../../../ATTRIBUTION.md");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -719,29 +719,7 @@ impl RegexCraftApp {
     }
 
     fn render_help(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Assistant & Help");
-        ui.horizontal(|ui| {
-            for (tab, label) in [
-                (HelpTab::GetStarted, "Get Started"),
-                (HelpTab::TracerGroups, "Tracer & Groups"),
-                (HelpTab::BacktrackPipeline, "Backtrack & Pipeline"),
-                (HelpTab::TestGenCli, "Test-Gen"),
-                (HelpTab::CliMcp, "CLI & MCP"),
-                (HelpTab::TechnicalInfo, "Technical Info"),
-            ] {
-                if ui.selectable_label(self.help_tab == tab, label).clicked() {
-                    self.help_tab = tab;
-                }
-            }
-        });
-        let body = match self.help_tab {
-            HelpTab::GetStarted => HELP_MD,
-            HelpTab::TechnicalInfo => ATTRIBUTION_MD,
-            _ => HELP_MD,
-        };
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            ui.label(body);
-        });
+        help_view::render_help_page(self, ui);
     }
 }
 
