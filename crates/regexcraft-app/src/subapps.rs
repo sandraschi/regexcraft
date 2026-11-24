@@ -132,6 +132,12 @@ const ASSISTANT_SUBS: &[SubPage] = &[
         de: "Chat",
     },
     SubPage {
+        page: Page::LlmSettings,
+        sub: 0,
+        en: "LLM Setup",
+        de: "LLM-Einstellungen",
+    },
+    SubPage {
         page: Page::Help,
         sub: 0,
         en: "Help (F1)",

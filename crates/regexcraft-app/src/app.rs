@@ -1,12 +1,15 @@
 //! RegexCraft L3 Native Desktop Studio (`eframe` / `egui` 0.37).
 
+use crate::llm_settings::LlmSettingsState;
 use crate::subapps;
 use eframe::egui::{self, Color32, RichText};
+use regexcraft_core::craft_ai_core::CraftAiConfig;
 use regexcraft_core::{
-    default_db_path, supported_pipeline_steps, BacktrackReport, Command, GenTestsResult,
-    GroupTable, PipelineResult, RegexEngine, TraceResult, APP_VERSION,
+    complete_live, default_db_path, supported_pipeline_steps, BacktrackReport, Command,
+    GenTestsResult, GroupTable, PipelineResult, RegexEngine, TraceResult, APP_VERSION,
 };
 use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver};
 
 const HELP_MD: &str = include_str!("../../../HELP.md");
 const ATTRIBUTION_MD: &str = include_str!("../../../ATTRIBUTION.md");
@@ -34,6 +37,7 @@ pub enum Page {
     Pipeline,
     TestGen,
     Chat,
+    LlmSettings,
     Help,
 }
 
@@ -75,6 +79,10 @@ pub struct RegexCraftApp {
     // Assistant & modals
     pub chat_input: String,
     pub chat_history: Vec<(String, String)>,
+    pub chat_busy: bool,
+    pub chat_error: Option<String>,
+    chat_rx: Option<Receiver<Result<(String, u128), String>>>,
+    pub llm_settings: LlmSettingsState,
     pub help_tab: HelpTab,
     pub show_palette: bool,
     pub palette_query: String,
@@ -117,10 +125,11 @@ impl RegexCraftApp {
             session_name: "welcome-mail".to_string(),
             saves_line: String::new(),
             chat_input: String::new(),
-            chat_history: vec![(
-                "RegexCraft".into(),
-                "no model selected -- configure a local Ollama or MCP model to dissect patterns together.".into(),
-            )],
+            chat_history: Vec::new(),
+            chat_busy: false,
+            chat_error: None,
+            chat_rx: None,
+            llm_settings: LlmSettingsState::default(),
             help_tab: HelpTab::GetStarted,
             show_palette: false,
             palette_query: String::new(),
@@ -218,6 +227,11 @@ impl RegexCraftApp {
                     self.gen_tests = None;
                     ui.close();
                 }
+                ui.separator();
+                if ui.button("LLM Setup...").clicked() {
+                    self.goto(Page::LlmSettings, 0);
+                    ui.close();
+                }
             });
             ui.menu_button("View", |ui| {
                 if ui
@@ -283,6 +297,15 @@ impl RegexCraftApp {
                         self.goto(*page, 0);
                         ui.close();
                     }
+                }
+                ui.separator();
+                if ui.button("Assistant Chat").clicked() {
+                    self.goto(Page::Chat, 0);
+                    ui.close();
+                }
+                if ui.button("LLM Setup").clicked() {
+                    self.goto(Page::LlmSettings, 0);
+                    ui.close();
                 }
             });
             ui.menu_button("Help", |ui| {
@@ -548,28 +571,151 @@ impl RegexCraftApp {
         }
     }
 
-    fn render_chat(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Assistant Chat");
-        ui.label("Local-first pattern help. No model is required for built-in tips.");
-        egui::ScrollArea::vertical()
-            .max_height(300.0)
-            .show(ui, |ui| {
-                for (who, msg) in &self.chat_history {
-                    ui.label(RichText::new(format!("{who}:")).strong());
-                    ui.label(msg);
+    fn poll_chat(&mut self, ctx: &egui::Context) {
+        if self.chat_busy {
+            ctx.request_repaint();
+        }
+        let Some(rx) = self.chat_rx.as_ref() else {
+            return;
+        };
+        if let Ok(res) = rx.try_recv() {
+            self.chat_rx = None;
+            self.chat_busy = false;
+            match res {
+                Ok((reply, ms)) => {
+                    self.chat_error = None;
+                    self.chat_history.push(("assistant".to_string(), reply));
+                    self.status_line = format!("LLM replied in {ms} ms");
                 }
-            });
-        ui.horizontal(|ui| {
-            ui.text_edit_singleline(&mut self.chat_input);
-            if ui.button("Send").clicked() {
-                let q = std::mem::take(&mut self.chat_input);
-                if !q.trim().is_empty() {
-                    let reply = assistant_reply(&q, &self.pattern);
-                    self.chat_history.push(("You".to_string(), q));
-                    self.chat_history.push(("RegexCraft".to_string(), reply));
+                Err(e) => {
+                    self.chat_error = Some(e.clone());
+                    self.status_line = format!("LLM error: {e}");
                 }
             }
+        }
+    }
+
+    fn send_chat_message(&mut self) {
+        let q = std::mem::take(&mut self.chat_input);
+        let trimmed = q.trim().to_string();
+        if trimmed.is_empty() || self.chat_busy {
+            return;
+        }
+        let cfg = CraftAiConfig::load();
+        if cfg.model.trim().is_empty() {
+            self.chat_input = trimmed;
+            self.chat_error = Some("No model selected -- pick one in LLM Setup.".to_string());
+            return;
+        }
+        self.chat_error = None;
+        self.chat_history.push(("user".to_string(), trimmed));
+
+        let system_prompt = format!(
+            "You are the RegexCraft assistant. Help the user analyze, debug, and optimize regular expressions, capture groups, backtracking risk, and byte pipelines. Be concise and accurate.\nActive pattern: {}\nActive haystack: {}",
+            self.pattern, self.haystack
+        );
+        let history = self.chat_history.clone();
+        let (tx, rx) = mpsc::channel();
+        self.chat_rx = Some(rx);
+        self.chat_busy = true;
+        self.status_line = format!("Querying {} / {}...", cfg.provider, cfg.model);
+        std::thread::spawn(move || {
+            let res = complete_live(&cfg, &system_prompt, &history).map_err(|e| e.to_string());
+            let _ = tx.send(res);
         });
+    }
+
+    fn render_chat(&mut self, ui: &mut egui::Ui) {
+        self.poll_chat(ui.ctx());
+        let cfg = CraftAiConfig::load();
+        let model_label = if cfg.model.trim().is_empty() {
+            "(no model selected)".to_string()
+        } else {
+            cfg.model.clone()
+        };
+        let err_color = if self.dark_mode {
+            Color32::from_rgb(248, 113, 113)
+        } else {
+            Color32::from_rgb(185, 28, 28)
+        };
+
+        ui.horizontal(|ui| {
+            ui.heading("Assistant Chat");
+            if ui
+                .button(format!("{} / {}", cfg.provider, model_label))
+                .on_hover_text("Open LLM Setup")
+                .clicked()
+            {
+                self.goto(Page::LlmSettings, 0);
+            }
+            if ui.button("Clear").clicked() {
+                self.chat_history.clear();
+                self.chat_error = None;
+            }
+        });
+        ui.label(format!(
+            "Active context: pattern={:?} | haystack={:?}",
+            self.pattern, self.haystack
+        ));
+        ui.separator();
+
+        if cfg.model.trim().is_empty() {
+            ui.horizontal(|ui| {
+                ui.colored_label(err_color, "No model selected in ~/.craft/ai_config.json.");
+                if ui.button("Open LLM Setup").clicked() {
+                    self.goto(Page::LlmSettings, 0);
+                }
+            });
+        }
+
+        egui::ScrollArea::vertical()
+            .id_salt("regexcraft_chat_scroll")
+            .max_height(360.0)
+            .show(ui, |ui| {
+                if self.chat_history.is_empty() {
+                    ui.label("Ask about the active pattern, capture groups, backtracking risk, or byte pipeline.");
+                }
+                for (who, msg) in &self.chat_history {
+                    let label = if who == "user" { "You" } else { "Assistant" };
+                    ui.label(RichText::new(format!("{label}:")).strong());
+                    ui.label(msg);
+                    ui.add_space(4.0);
+                }
+                if self.chat_busy {
+                    ui.label(RichText::new("Thinking...").italics());
+                }
+            });
+
+        if let Some(err) = self.chat_error.clone() {
+            ui.horizontal(|ui| {
+                ui.colored_label(err_color, format!("Error: {err}"));
+                if ui.button("LLM Setup").clicked() {
+                    self.goto(Page::LlmSettings, 0);
+                }
+            });
+        }
+
+        ui.separator();
+        let mut trigger_send = false;
+        ui.horizontal(|ui| {
+            let resp = ui.add_enabled(
+                !self.chat_busy,
+                egui::TextEdit::singleline(&mut self.chat_input)
+                    .hint_text("Ask about your regex pattern..."),
+            );
+            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                trigger_send = true;
+            }
+            if ui
+                .add_enabled(!self.chat_busy, egui::Button::new("Send"))
+                .clicked()
+            {
+                trigger_send = true;
+            }
+        });
+        if trigger_send {
+            self.send_chat_message();
+        }
     }
 
     fn render_help(&mut self, ui: &mut egui::Ui) {
@@ -596,25 +742,6 @@ impl RegexCraftApp {
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.label(body);
         });
-    }
-}
-
-fn assistant_reply(question: &str, pattern: &str) -> String {
-    let q = question.to_ascii_lowercase();
-    if q.contains("backtrack") || q.contains("slow") || q.contains("risk") {
-        format!(
-            "For pattern {pattern:?}: avoid nested quantifiers such as (a+)+, split overlapping alternations, and anchor with \\A and \\z. Run the Backtrack Lab to probe an evil input."
-        )
-    } else if q.contains("group") || q.contains("capture") {
-        "Use the Groups Table workbench: named groups (?P<name>...) show up with names, spans, and values for the leftmost match.".to_string()
-    } else if q.contains("pipeline") || q.contains("base64") || q.contains("gzip") {
-        "The Byte Pipeline chains base64, hex, gzip, URL, and JSON steps in order, for example: base64-encode, gzip-compress.".to_string()
-    } else if q.contains("test") || q.contains("generate") {
-        "The Test Generator builds matching strings from the pattern plus near-miss strings that must not match. Tune count and seed for variety.".to_string()
-    } else {
-        format!(
-            "no model selected -- built-in tip: test {pattern:?} in the Tracer first, then check its risk in the Backtrack Lab."
-        )
     }
 }
 
@@ -656,6 +783,7 @@ impl eframe::App for RegexCraftApp {
                 Page::Pipeline => self.render_pipeline(ui),
                 Page::TestGen => self.render_testgen(ui),
                 Page::Chat => self.render_chat(ui),
+                Page::LlmSettings => self.llm_settings.render(ui, self.dark_mode),
                 Page::Help => self.render_help(ui),
             });
         });
@@ -671,6 +799,7 @@ impl eframe::App for RegexCraftApp {
                     ("Run pipeline", Page::Pipeline),
                     ("Generate tests", Page::TestGen),
                     ("Chat", Page::Chat),
+                    ("LLM Setup", Page::LlmSettings),
                 ] {
                     if (q.is_empty() || label.to_ascii_lowercase().contains(&q))
                         && ui.button(label).clicked()

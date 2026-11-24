@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod app;
+mod llm_settings;
 mod subapps;
 
 use app::RegexCraftApp;
