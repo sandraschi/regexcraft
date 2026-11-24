@@ -24,4 +24,7 @@ pub enum RegexError {
 
     #[error("Serialization error: {0}")]
     Serialization(String),
+
+    #[error("LLM error: {0}")]
+    Llm(String),
 }

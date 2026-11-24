@@ -9,10 +9,13 @@
 
 pub mod db;
 pub mod error;
+pub mod llm;
 pub mod model;
 
+pub use craft_ai_core;
 pub use db::{default_db_path, list_sessions, load_engine_state, load_session, save_engine_state};
 pub use error::RegexError;
+pub use llm::{complete_live, redacted_llm_view, store_api_key};
 pub use model::{
     parse_pipeline_steps, supported_pipeline_steps, BacktrackReport, GenTestsResult, GroupEntry,
     GroupTable, PipelineResult, ProbeSample, SavedSession, TraceResult, TraceStep,
@@ -396,6 +399,24 @@ pub enum Command {
     LoadSave {
         name: String,
     },
+    LlmStatus,
+    LlmListModels {
+        provider: Option<String>,
+    },
+    LlmSelect {
+        provider: String,
+        model: String,
+    },
+    LlmSetKey {
+        provider: String,
+        api_key: String,
+    },
+    LlmEvict {
+        keep: Option<String>,
+    },
+    LlmTest {
+        prompt: Option<String>,
+    },
 }
 
 impl Command {
@@ -411,6 +432,12 @@ impl Command {
             Self::SaveSession { .. } => "save",
             Self::ListSaves => "list-saves",
             Self::LoadSave { .. } => "load",
+            Self::LlmStatus => "llm-status",
+            Self::LlmListModels { .. } => "llm-list",
+            Self::LlmSelect { .. } => "llm-select",
+            Self::LlmSetKey { .. } => "llm-set-key",
+            Self::LlmEvict { .. } => "llm-evict",
+            Self::LlmTest { .. } => "llm-test",
         }
     }
 
@@ -485,6 +512,12 @@ impl Command {
                 }
                 None => Err(RegexError::NotFound(name.clone())),
             },
+            Self::LlmStatus => Ok(llm::cmd_llm_status()),
+            Self::LlmListModels { provider } => Ok(llm::cmd_llm_list_models(provider.as_deref())),
+            Self::LlmSelect { provider, model } => Ok(llm::cmd_llm_select(provider, model)),
+            Self::LlmSetKey { provider, api_key } => Ok(llm::cmd_llm_set_key(provider, api_key)),
+            Self::LlmEvict { keep } => Ok(llm::cmd_llm_evict(keep.as_deref())),
+            Self::LlmTest { prompt } => Ok(llm::cmd_llm_test(prompt.as_deref())),
         }
     }
 }

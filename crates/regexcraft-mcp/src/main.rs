@@ -91,6 +91,46 @@ pub enum CliSub {
         #[arg(long)]
         name: String,
     },
+    /// Configure and probe fleet LLM providers (Ollama, LM Studio, cloud)
+    Llm {
+        #[command(subcommand)]
+        action: LlmCliSub,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LlmCliSub {
+    /// Show redacted LLM configuration and live provider probe
+    Status,
+    /// List available models for the configured or specified provider
+    List {
+        #[arg(long)]
+        provider: Option<String>,
+    },
+    /// Persist active provider and model (and switch Ollama VRAM)
+    Use {
+        #[arg(long)]
+        provider: String,
+        #[arg(long)]
+        model: String,
+    },
+    /// Store an API key for a cloud or custom provider (never echoed)
+    SetKey {
+        #[arg(long)]
+        provider: String,
+        #[arg(long)]
+        api_key: String,
+    },
+    /// Evict resident Ollama models from VRAM (optionally keeping one)
+    Evict {
+        #[arg(long)]
+        keep: Option<String>,
+    },
+    /// Run a live connectivity completion test against the active provider
+    Test {
+        #[arg(long)]
+        prompt: Option<String>,
+    },
 }
 
 fn main() {
@@ -138,6 +178,14 @@ fn main() {
         },
         CliSub::ListSaves => Command::ListSaves,
         CliSub::Load { name } => Command::LoadSave { name },
+        CliSub::Llm { action } => match action {
+            LlmCliSub::Status => Command::LlmStatus,
+            LlmCliSub::List { provider } => Command::LlmListModels { provider },
+            LlmCliSub::Use { provider, model } => Command::LlmSelect { provider, model },
+            LlmCliSub::SetKey { provider, api_key } => Command::LlmSetKey { provider, api_key },
+            LlmCliSub::Evict { keep } => Command::LlmEvict { keep },
+            LlmCliSub::Test { prompt } => Command::LlmTest { prompt },
+        },
     };
 
     match cmd.dispatch(&mut engine, &db_path) {
@@ -294,6 +342,51 @@ pub fn handle_mcp_request(req: &Value, engine: &mut RegexEngine, db_path: &Path)
                         .to_string();
                     Command::LoadSave { name }.dispatch(engine, db_path)
                 }
+                "regexcraft_llm_status" => Command::LlmStatus.dispatch(engine, db_path),
+                "regexcraft_llm_list_models" => {
+                    let provider = args
+                        .get("provider")
+                        .and_then(Value::as_str)
+                        .map(str::to_string);
+                    Command::LlmListModels { provider }.dispatch(engine, db_path)
+                }
+                "regexcraft_llm_select" => {
+                    let provider = args
+                        .get("provider")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let model = args
+                        .get("model")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    Command::LlmSelect { provider, model }.dispatch(engine, db_path)
+                }
+                "regexcraft_llm_set_key" => {
+                    let provider = args
+                        .get("provider")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let api_key = args
+                        .get("api_key")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    Command::LlmSetKey { provider, api_key }.dispatch(engine, db_path)
+                }
+                "regexcraft_llm_evict" => {
+                    let keep = args.get("keep").and_then(Value::as_str).map(str::to_string);
+                    Command::LlmEvict { keep }.dispatch(engine, db_path)
+                }
+                "regexcraft_llm_test" => {
+                    let prompt = args
+                        .get("prompt")
+                        .and_then(Value::as_str)
+                        .map(str::to_string);
+                    Command::LlmTest { prompt }.dispatch(engine, db_path)
+                }
                 other => Err(regexcraft_core::RegexError::InvalidInput(format!(
                     "Unknown tool '{other}'"
                 ))),
@@ -341,7 +434,13 @@ fn mcp_tools_schema() -> Value {
         { "name": "gen_tests", "description": "Generate matching and near-miss test strings for a pattern.", "inputSchema": { "type": "object", "properties": { "pattern": { "type": "string" }, "count": { "type": "integer" }, "seed": { "type": "integer" } }, "required": ["pattern"] } },
         { "name": "save_session", "description": "Save a named pattern and haystack session to SQLite.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "pattern": { "type": "string" }, "haystack": { "type": "string" } }, "required": ["name", "pattern", "haystack"] } },
         { "name": "list_saves", "description": "List saved pattern sessions.", "inputSchema": { "type": "object", "properties": {} } },
-        { "name": "load_save", "description": "Load a saved pattern session by name.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] } }
+        { "name": "load_save", "description": "Load a saved pattern session by name.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] } },
+        { "name": "regexcraft_llm_status", "description": "Get redacted fleet LLM configuration (~/.craft/ai_config.json) and live provider probe.", "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "regexcraft_llm_list_models", "description": "List live models from the configured or specified LLM provider.", "inputSchema": { "type": "object", "properties": { "provider": { "type": "string" } } } },
+        { "name": "regexcraft_llm_select", "description": "Persist active LLM provider and model, switching Ollama VRAM when applicable.", "inputSchema": { "type": "object", "properties": { "provider": { "type": "string" }, "model": { "type": "string" } }, "required": ["provider", "model"] } },
+        { "name": "regexcraft_llm_set_key", "description": "Store an API key for a cloud or custom provider locally (never echoed).", "inputSchema": { "type": "object", "properties": { "provider": { "type": "string" }, "api_key": { "type": "string" } }, "required": ["provider", "api_key"] } },
+        { "name": "regexcraft_llm_evict", "description": "Evict resident Ollama models from VRAM, optionally keeping one model.", "inputSchema": { "type": "object", "properties": { "keep": { "type": "string" } } } },
+        { "name": "regexcraft_llm_test", "description": "Run a live short completion test against the active LLM provider.", "inputSchema": { "type": "object", "properties": { "prompt": { "type": "string" } } } }
     ])
 }
 
@@ -377,7 +476,7 @@ mod tests {
     }
 
     #[test]
-    fn mcp_initialize_and_tools_list_return_10_tools() {
+    fn mcp_initialize_and_tools_list_return_16_tools() {
         let mut eng = RegexEngine::default();
         let db = temp_db();
         let init = handle_mcp_request(
@@ -397,7 +496,28 @@ mod tests {
             .as_array()
             .map(Vec::len)
             .unwrap_or(0);
-        assert_eq!(tools, 10);
+        assert_eq!(tools, 16);
+        let _ = std::fs::remove_file(&db);
+    }
+
+    #[test]
+    fn mcp_llm_select_rejects_empty_model() {
+        let mut eng = RegexEngine::default();
+        let db = temp_db();
+        let resp = handle_mcp_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": { "name": "regexcraft_llm_select", "arguments": { "provider": "ollama", "model": "" } }
+            }),
+            &mut eng,
+            &db,
+        )
+        .unwrap_or_default();
+        assert_eq!(resp["result"]["isError"], false);
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap_or("");
+        assert!(text.contains("\"success\": false"));
         let _ = std::fs::remove_file(&db);
     }
 

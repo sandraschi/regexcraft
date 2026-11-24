@@ -29,6 +29,7 @@ base64 = "0.22"
 hex = "0.4"
 flate2 = "1.0"
 urlencoding = "2.1"
+craft-ai-core = { path = "../aicraft/crates/craft-ai-core" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
