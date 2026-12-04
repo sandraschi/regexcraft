@@ -1,8 +1,8 @@
 {
   "manifest_version": "0.2",
   "name": "regexcraft",
-  "version": "0.1.0",
-  "description": "Offline regex workbench: step execution tracer, capture-group table, backtracking risk lab, chained byte pipeline, and seeded test-case generator",
+  "version": "__VERSION__",
+  "description": "Offline live regex studio: inline match highlighter, AST pattern explainer, capture-group table, find & replace, 6-language code export, ReDoS backtracking lab, CyberChef-style byte pipeline, test generator, and fleet LLM setup (19 MCP tools).",
   "author": {
     "name": "Sandra Schipal",
     "url": "https://github.com/sandraschi/regexcraft"

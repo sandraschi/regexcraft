@@ -1,18 +1,14 @@
 # Changelog
 
-## Unreleased (2026-12-04)
+## RegexCraft v0.2.0 (2026-12-04)
 
-- Live Regex Studio overhaul (`crates/regexcraft-core/src/explain.rs`, `crates/regexcraft-app/src/theme.rs`, `crates/regexcraft-app/src/workbench.rs`):
-  - Live-as-you-type matching across multiline haystacks with `egui::text::LayoutJob` inline match highlighting and `VALID` / `SYNTAX ERROR` badge.
-  - Regex flag toggles (`i`, `m`, `s`, `x`), preset library, and Midnight Indigo (Dark) / Crisp Slate Paper (Light) visual design system with KPI cards, color-coded capture groups, and active sidebar pills.
-  - Real-time AST Pattern Explainer (`explain_pattern`), All Matches & Groups inspector, live Find & Replace preview (`$0`, `$1`, `${name}`), 6-language Code Export (`Rust`, `Python`, `JavaScript`, `Go`, `PowerShell`, `ripgrep`), interactive SQLite Saved Sessions, visual Backtrack/ReDoS timing bar chart, CyberChef-style Byte Pipeline with clickable step chips and Send-to-Haystack, and two-column Test Generator.
-  - Exposed `explain`, `match-all`, and `replace` in L2 CLI and MCP (`19` total MCP tools).
-
-## Unreleased (2026-11-24)
-
-- Fleet LLM setup via `craft-ai-core` (`~/.craft/ai_config.json`): 8 providers (Ollama, LM Studio, OpenAI, Anthropic, DeepSeek, Meta, OpenRouter, Custom), redacted key status, live model discovery, Ollama VRAM switching/eviction, and temp-file curl completions with zero synthetic fallback text.
-- L2 CLI (`regexcraft-mcp llm status|list|use|set-key|evict|test`) and 6 canonical MCP tools (`regexcraft_llm_status`, `regexcraft_llm_list_models`, `regexcraft_llm_select`, `regexcraft_llm_set_key`, `regexcraft_llm_evict`, `regexcraft_llm_test`).
-- L3 Desktop Studio: dedicated **LLM Setup** page (`Edit -> LLM Setup...`, sidebar `6. Assistant & Help -> LLM Setup`, Command Palette) and live async **Assistant Chat** grounded in the active pattern and haystack.
+- **Live Regex Studio**: live-as-you-type matching over multiline haystacks with inline `LayoutJob` match highlighting, `VALID` / `SYNTAX ERROR` badge, `i/m/s/x` flag pills, and 6 real-world presets.
+- **AST Pattern Explainer & All Matches**: token-by-token plain-English regex breakdown, multi-match capture-group inspector (numbered + named), and color-coded step trace.
+- **Find & Replace + 6-Language Code Export**: live `$0`/`$1`/`${name}` substitution preview, copy-ready snippets for Rust, Python, JavaScript, Go, PowerShell, and `rg`, plus interactive SQLite Saved Sessions.
+- **Visual Backtrack/ReDoS Lab & CyberChef-Style Byte Pipeline**: horizontal timing bar chart, clickable pipeline step chips (`base64`, `hex`, `gzip`, `url`, `json`), and one-click `Send output to Regex Haystack`.
+- **Midnight Indigo (Dark) & Crisp Slate Paper (Light) Theme**: KPI strip, rounded cards, semantic badges, active sidebar pills, and a native 6-tab interactive User Guide (`F1`) with one-click example loaders.
+- **Fleet LLM Setup & Live Assistant Chat**: `craft-ai-core` integration (`~/.craft/ai_config.json`) supporting 8 providers, live model discovery, Ollama VRAM management, and live async pattern chat.
+- **CLI & MCP `2026-07-28`**: `19` MCP stdio tools (`explain_pattern`, `find_all_matches`, `replace_preview`, and 6 `regexcraft_llm_*` tools added). `21/21` workspace tests passing.
 
 ## RegexCraft v0.1.0 (2026-11-23)
 
