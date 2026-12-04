@@ -49,87 +49,69 @@ impl SubApp for CraftWorkbench {
     }
 }
 
-const TRACER_SUBS: &[SubPage] = &[
+const STUDIO_SUBS: &[SubPage] = &[
     SubPage {
         page: Page::Tracer,
         sub: 0,
-        en: "Execution Trace",
-        de: "Ausfuehrungsablauf",
+        en: "Explain & Highlight",
+        de: "Erklaeren & Markieren",
     },
     SubPage {
         page: Page::Tracer,
         sub: 1,
-        en: "Match Spans",
-        de: "Trefferbereiche",
+        en: "All Matches & Groups",
+        de: "Alle Treffer & Gruppen",
+    },
+    SubPage {
+        page: Page::Tracer,
+        sub: 2,
+        en: "Step Trace",
+        de: "Schritt-Ablauf",
     },
 ];
 
-const GROUPS_SUBS: &[SubPage] = &[
+const REPLACE_SUBS: &[SubPage] = &[
     SubPage {
         page: Page::Groups,
         sub: 0,
-        en: "Capture-Group Table",
-        de: "Gruppentabelle",
+        en: "Find & Replace",
+        de: "Suchen & Ersetzen",
     },
     SubPage {
         page: Page::Groups,
         sub: 1,
-        en: "Saved Sessions",
-        de: "Gespeicherte Sitzungen",
+        en: "Code Export & Saves",
+        de: "Code-Export & Sitzungen",
     },
 ];
 
-const BACKTRACK_SUBS: &[SubPage] = &[
-    SubPage {
-        page: Page::Backtrack,
-        sub: 0,
-        en: "Risk Report",
-        de: "Risikobericht",
-    },
-    SubPage {
-        page: Page::Backtrack,
-        sub: 1,
-        en: "Evil-Input Probe",
-        de: "Eingabe-Pruefung",
-    },
-];
+const BACKTRACK_SUBS: &[SubPage] = &[SubPage {
+    page: Page::Backtrack,
+    sub: 0,
+    en: "ReDoS Risk & Probe",
+    de: "ReDoS-Risiko & Pruefung",
+}];
 
-const PIPELINE_SUBS: &[SubPage] = &[
-    SubPage {
-        page: Page::Pipeline,
-        sub: 0,
-        en: "Byte Pipeline",
-        de: "Byte-Pipeline",
-    },
-    SubPage {
-        page: Page::Pipeline,
-        sub: 1,
-        en: "Step Reference",
-        de: "Schritt-Referenz",
-    },
-];
+const PIPELINE_SUBS: &[SubPage] = &[SubPage {
+    page: Page::Pipeline,
+    sub: 0,
+    en: "Transform Chain",
+    de: "Transformationskette",
+}];
 
-const TESTGEN_SUBS: &[SubPage] = &[
-    SubPage {
-        page: Page::TestGen,
-        sub: 0,
-        en: "Generated Test Cases",
-        de: "Erzeugte Testfaelle",
-    },
-    SubPage {
-        page: Page::TestGen,
-        sub: 1,
-        en: "Seed & Count",
-        de: "Startwert & Anzahl",
-    },
-];
+const TESTGEN_SUBS: &[SubPage] = &[SubPage {
+    page: Page::TestGen,
+    sub: 0,
+    en: "Match & Near-Miss",
+    de: "Treffer & Gegenbeispiele",
+}];
 
 const ASSISTANT_SUBS: &[SubPage] = &[
     SubPage {
         page: Page::Chat,
         sub: 0,
-        en: "Chat",
-        de: "Chat",
+        en: "Assistant Chat",
+        de: "Assistent-Chat",
     },
     SubPage {
         page: Page::LlmSettings,
@@ -140,23 +122,23 @@ const ASSISTANT_SUBS: &[SubPage] = &[
     SubPage {
         page: Page::Help,
         sub: 0,
-        en: "Help (F1)",
-        de: "Hilfe (F1)",
+        en: "User Guide (F1)",
+        de: "Handbuch (F1)",
     },
 ];
 
 static WORKBENCHES: [CraftWorkbench; 6] = [
     CraftWorkbench {
-        id: "tracer",
-        en: "1. Pattern Tracer",
-        de: "1. Muster-Ablauf",
-        subpages: TRACER_SUBS,
+        id: "studio",
+        en: "1. Live Studio",
+        de: "1. Live-Studio",
+        subpages: STUDIO_SUBS,
     },
     CraftWorkbench {
-        id: "groups",
-        en: "2. Groups Table",
-        de: "2. Gruppentabelle",
-        subpages: GROUPS_SUBS,
+        id: "replace",
+        en: "2. Replace & Export",
+        de: "2. Ersetzen & Export",
+        subpages: REPLACE_SUBS,
     },
     CraftWorkbench {
         id: "backtrack",

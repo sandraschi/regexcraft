@@ -9,12 +9,17 @@
 
 pub mod db;
 pub mod error;
+pub mod explain;
 pub mod llm;
 pub mod model;
 
 pub use craft_ai_core;
 pub use db::{default_db_path, list_sessions, load_engine_state, load_session, save_engine_state};
 pub use error::RegexError;
+pub use explain::{
+    explain_pattern, find_all_matches, generate_code_snippet, replace_preview, AllMatchesResult,
+    CodeLang, ExplainToken, MatchRecord, RegexFlags, ReplaceResult,
+};
 pub use llm::{complete_live, redacted_llm_view, store_api_key};
 pub use model::{
     parse_pipeline_steps, supported_pipeline_steps, BacktrackReport, GenTestsResult, GroupEntry,
@@ -417,6 +422,21 @@ pub enum Command {
     LlmTest {
         prompt: Option<String>,
     },
+    ExplainPattern {
+        pattern: String,
+    },
+    FindAllMatches {
+        pattern: String,
+        haystack: String,
+        flags: String,
+    },
+    ReplacePreview {
+        pattern: String,
+        haystack: String,
+        replacement: String,
+        flags: String,
+        replace_all: bool,
+    },
 }
 
 impl Command {
@@ -438,6 +458,9 @@ impl Command {
             Self::LlmSetKey { .. } => "llm-set-key",
             Self::LlmEvict { .. } => "llm-evict",
             Self::LlmTest { .. } => "llm-test",
+            Self::ExplainPattern { .. } => "explain",
+            Self::FindAllMatches { .. } => "match-all",
+            Self::ReplacePreview { .. } => "replace",
         }
     }
 
@@ -518,6 +541,38 @@ impl Command {
             Self::LlmSetKey { provider, api_key } => Ok(llm::cmd_llm_set_key(provider, api_key)),
             Self::LlmEvict { keep } => Ok(llm::cmd_llm_evict(keep.as_deref())),
             Self::LlmTest { prompt } => Ok(llm::cmd_llm_test(prompt.as_deref())),
+            Self::ExplainPattern { pattern } => {
+                let tokens = explain::explain_pattern(pattern)?;
+                serde_json::to_value(&tokens).map_err(|e| RegexError::Serialization(e.to_string()))
+            }
+            Self::FindAllMatches {
+                pattern,
+                haystack,
+                flags,
+            } => {
+                let r = explain::find_all_matches(
+                    pattern,
+                    haystack,
+                    RegexFlags::from_str_flags(flags),
+                )?;
+                serde_json::to_value(&r).map_err(|e| RegexError::Serialization(e.to_string()))
+            }
+            Self::ReplacePreview {
+                pattern,
+                haystack,
+                replacement,
+                flags,
+                replace_all,
+            } => {
+                let r = explain::replace_preview(
+                    pattern,
+                    haystack,
+                    replacement,
+                    RegexFlags::from_str_flags(flags),
+                    *replace_all,
+                )?;
+                serde_json::to_value(&r).map_err(|e| RegexError::Serialization(e.to_string()))
+            }
         }
     }
 }

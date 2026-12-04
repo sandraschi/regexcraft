@@ -96,6 +96,33 @@ pub enum CliSub {
         #[command(subcommand)]
         action: LlmCliSub,
     },
+    /// Explain a regex pattern AST token by token in plain English
+    Explain {
+        #[arg(long)]
+        pattern: String,
+    },
+    /// Find all matches and capture groups across a (multiline) haystack
+    MatchAll {
+        #[arg(long)]
+        pattern: String,
+        #[arg(long, default_value = "")]
+        haystack: String,
+        #[arg(long, default_value = "")]
+        flags: String,
+    },
+    /// Preview regex find-and-replace substitution ($0, $1, ${name})
+    Replace {
+        #[arg(long)]
+        pattern: String,
+        #[arg(long, default_value = "")]
+        haystack: String,
+        #[arg(long, default_value = "")]
+        replacement: String,
+        #[arg(long, default_value = "")]
+        flags: String,
+        #[arg(long, default_value_t = true)]
+        all: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -185,6 +212,29 @@ fn main() {
             LlmCliSub::SetKey { provider, api_key } => Command::LlmSetKey { provider, api_key },
             LlmCliSub::Evict { keep } => Command::LlmEvict { keep },
             LlmCliSub::Test { prompt } => Command::LlmTest { prompt },
+        },
+        CliSub::Explain { pattern } => Command::ExplainPattern { pattern },
+        CliSub::MatchAll {
+            pattern,
+            haystack,
+            flags,
+        } => Command::FindAllMatches {
+            pattern,
+            haystack,
+            flags,
+        },
+        CliSub::Replace {
+            pattern,
+            haystack,
+            replacement,
+            flags,
+            all,
+        } => Command::ReplacePreview {
+            pattern,
+            haystack,
+            replacement,
+            flags,
+            replace_all: all,
         },
     };
 
@@ -387,6 +437,71 @@ pub fn handle_mcp_request(req: &Value, engine: &mut RegexEngine, db_path: &Path)
                         .map(str::to_string);
                     Command::LlmTest { prompt }.dispatch(engine, db_path)
                 }
+                "explain_pattern" => {
+                    let pattern = args
+                        .get("pattern")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    Command::ExplainPattern { pattern }.dispatch(engine, db_path)
+                }
+                "find_all_matches" => {
+                    let pattern = args
+                        .get("pattern")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let haystack = args
+                        .get("haystack")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let flags = args
+                        .get("flags")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    Command::FindAllMatches {
+                        pattern,
+                        haystack,
+                        flags,
+                    }
+                    .dispatch(engine, db_path)
+                }
+                "replace_preview" => {
+                    let pattern = args
+                        .get("pattern")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let haystack = args
+                        .get("haystack")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let replacement = args
+                        .get("replacement")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let flags = args
+                        .get("flags")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let replace_all = args
+                        .get("replace_all")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(true);
+                    Command::ReplacePreview {
+                        pattern,
+                        haystack,
+                        replacement,
+                        flags,
+                        replace_all,
+                    }
+                    .dispatch(engine, db_path)
+                }
                 other => Err(regexcraft_core::RegexError::InvalidInput(format!(
                     "Unknown tool '{other}'"
                 ))),
@@ -440,7 +555,10 @@ fn mcp_tools_schema() -> Value {
         { "name": "regexcraft_llm_select", "description": "Persist active LLM provider and model, switching Ollama VRAM when applicable.", "inputSchema": { "type": "object", "properties": { "provider": { "type": "string" }, "model": { "type": "string" } }, "required": ["provider", "model"] } },
         { "name": "regexcraft_llm_set_key", "description": "Store an API key for a cloud or custom provider locally (never echoed).", "inputSchema": { "type": "object", "properties": { "provider": { "type": "string" }, "api_key": { "type": "string" } }, "required": ["provider", "api_key"] } },
         { "name": "regexcraft_llm_evict", "description": "Evict resident Ollama models from VRAM, optionally keeping one model.", "inputSchema": { "type": "object", "properties": { "keep": { "type": "string" } } } },
-        { "name": "regexcraft_llm_test", "description": "Run a live short completion test against the active LLM provider.", "inputSchema": { "type": "object", "properties": { "prompt": { "type": "string" } } } }
+        { "name": "regexcraft_llm_test", "description": "Run a live short completion test against the active LLM provider.", "inputSchema": { "type": "object", "properties": { "prompt": { "type": "string" } } } },
+        { "name": "explain_pattern", "description": "Break down a regular expression AST token by token in plain English.", "inputSchema": { "type": "object", "properties": { "pattern": { "type": "string" } }, "required": ["pattern"] } },
+        { "name": "find_all_matches", "description": "Find all matches and numbered/named capture groups across a multiline haystack with optional flags (i, m, s, x).", "inputSchema": { "type": "object", "properties": { "pattern": { "type": "string" }, "haystack": { "type": "string" }, "flags": { "type": "string" } }, "required": ["pattern", "haystack"] } },
+        { "name": "replace_preview", "description": "Preview regex find-and-replace substitution ($0, $1, ${name}) across a haystack.", "inputSchema": { "type": "object", "properties": { "pattern": { "type": "string" }, "haystack": { "type": "string" }, "replacement": { "type": "string" }, "flags": { "type": "string" }, "replace_all": { "type": "boolean" } }, "required": ["pattern", "haystack", "replacement"] } }
     ])
 }
 
@@ -476,7 +594,7 @@ mod tests {
     }
 
     #[test]
-    fn mcp_initialize_and_tools_list_return_16_tools() {
+    fn mcp_initialize_and_tools_list_return_19_tools() {
         let mut eng = RegexEngine::default();
         let db = temp_db();
         let init = handle_mcp_request(
@@ -496,7 +614,7 @@ mod tests {
             .as_array()
             .map(Vec::len)
             .unwrap_or(0);
-        assert_eq!(tools, 16);
+        assert_eq!(tools, 19);
         let _ = std::fs::remove_file(&db);
     }
 

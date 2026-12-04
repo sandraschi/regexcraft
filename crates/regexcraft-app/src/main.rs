@@ -5,6 +5,8 @@ mod app;
 mod help_view;
 mod llm_settings;
 mod subapps;
+mod theme;
+mod workbench;
 
 use app::RegexCraftApp;
 use regexcraft_core::{default_db_path, Command, RegexEngine, APP_VERSION};
