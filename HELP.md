@@ -1,5 +1,26 @@
 # RegexCraft User Guide
 
+## Get Started
+
+Run `start.ps1` (or `start.bat`) from the repo root. The left sidebar lists the six workbenches. Enter a **Pattern** and **Haystack**, then open **1. Live Studio** to see matches, explanations, and the step trace update live. **View** switches Dark or Light; pick **English** or **Deutsch** for translated labels. Configure an LLM under **Edit -> LLM Setup...** before using **Assistant Chat**; without a model, chat shows an explicit error instead of calling the network.
+
+## Functions
+
+Trace, group extraction, backtrack risk, the byte pipeline, test generation, and saved sessions all run through the same `Command::dispatch` bus the CLI and MCP server use. The window panels call that bus (or the in-memory engine helpers it wraps) so automation can repeat every GUI action.
+
+## Tips
+
+- Open **Backtrack Lab** before shipping patterns with nested quantifiers such as `(a+)+`.
+- **Modify -> Anchor Pattern** wraps `\A(?:...)\z` when you need a full-string match.
+- **Commands -> Sync Live Analysis** re-runs match, explain, trace, replace, and backtrack checks after bulk edits.
+- Use **Ctrl+K** for the command palette; **F1** opens the in-app guide with one-click examples.
+
+## Other Crafts
+
+RegexCraft is one desktop craft in the ArtCraft workshop alongside GraphCraft, SDRCraft, ShaderCraft, and the rest. Crates are not shared across apps; report beta feedback on the ArtCraft Discord when the repo is public.
+
+---
+
 ## What Is RegexCraft?
 
 RegexCraft is an offline desktop workshop for writing, testing, and debugging regular expressions (text search patterns) without pasting private logs or data into a website. It also includes a CyberChef-style **Byte Pipeline** for quick base64, hex, gzip, URL, and JSON encoding/decoding, plus an optional local or cloud **LLM Assistant** that can explain or rewrite your active pattern.

@@ -390,6 +390,35 @@ impl RegexCraftApp {
                     ui.close();
                 }
             });
+            ui.menu_button("Commands", |ui| {
+                if ui.button("Command Palette (Ctrl+K)").clicked() {
+                    self.show_palette = true;
+                    ui.close();
+                }
+                if ui.button("Refresh Status").clicked() {
+                    self.run(Command::Status);
+                    ui.close();
+                }
+                if ui.button("Check Backtracking Risk").clicked() {
+                    self.run(Command::CheckBacktrack {
+                        pattern: self.pattern.clone(),
+                    });
+                    self.sync_live_analysis();
+                    self.goto(Page::Backtrack, 0);
+                    ui.close();
+                }
+                if ui.button("Sync Live Analysis").clicked() {
+                    self.last_eval_key.clear();
+                    self.sync_live_analysis();
+                    self.status_line = "Live analysis refreshed.".to_string();
+                    ui.close();
+                }
+                if ui.button("Refresh Saved Sessions").clicked() {
+                    self.run(Command::ListSaves);
+                    self.refresh_saved_sessions();
+                    ui.close();
+                }
+            });
             ui.menu_button("Window", |ui| {
                 for (label, page) in [
                     ("1. Live Studio", Page::Tracer),
