@@ -4,9 +4,26 @@
 
 Run `start.ps1` (or `start.bat`) from the repo root. The left sidebar lists the six workbenches. Enter a **Pattern** and **Haystack**, then open **1. Live Studio** to see matches, explanations, and the step trace update live. **View** switches Dark or Light; pick **English** or **Deutsch** for translated labels. Configure an LLM under **Edit -> LLM Setup...** before using **Assistant Chat**; without a model, chat shows an explicit error instead of calling the network.
 
+### First steps
+
+1. **Start it** with `start.bat` (or `.\start.ps1`).
+2. **Type a pattern**, for example `(\w+)@(\w+)`, and a haystack such as `mail alice@example today`.
+3. **Read the result** in Live Studio: the match count, the byte spans and the step trace.
+4. **Check it is safe** in Backtrack Lab before you use it on large input.
+5. **Save it** under a name, so you can load it again later.
+
 ## Functions
 
 Trace, group extraction, backtrack risk, the byte pipeline, test generation, and saved sessions all run through the same `Command::dispatch` bus the CLI and MCP server use. The window panels call that bus (or the in-memory engine helpers it wraps) so automation can repeat every GUI action.
+
+- **Trace** a pattern over sample text, step by step.
+- **Extract groups**, numbered and named.
+- **Check backtracking** risk (high, medium, low) with a capped timing probe.
+- **Run the byte pipeline**: base64, hex, gzip, URL and JSON steps, chained.
+- **Generate tests**: matching strings and near misses, reproducible by seed.
+- **Explain, find all matches, preview a replace.**
+- **Save and load sessions** in a local database.
+- **Ask the assistant** about the active pattern, with a model you set up.
 
 ## Tips
 
@@ -14,10 +31,19 @@ Trace, group extraction, backtrack risk, the byte pipeline, test generation, and
 - **Modify -> Anchor Pattern** wraps `\A(?:...)\z` when you need a full-string match.
 - **Commands -> Sync Live Analysis** re-runs match, explain, trace, replace, and backtrack checks after bulk edits.
 - Use **Ctrl+K** for the command palette; **F1** opens the in-app guide with one-click examples.
+- Use the same **seed** in Test Generator to get the same test strings again.
+- Chain decodes in the Byte Pipeline (for example `base64-decode, gzip-decompress, json-pretty`) before you search the result.
 
 ## Other Crafts
 
 RegexCraft is one desktop craft in the ArtCraft workshop alongside GraphCraft, SDRCraft, ShaderCraft, and the rest. Crates are not shared across apps; report beta feedback on the ArtCraft Discord when the repo is public.
+
+- **Other craft apps** share the LLM setup file (`~/.craft/ai_config.json`): a model chosen here is the model they see.
+- No other data is exchanged with other crafts (as of 2026-12-13).
+
+## Reference
+
+The sections below are the older full guide, kept as it was.
 
 ---
 
@@ -124,3 +150,20 @@ Exposes **16 MCP tools**:
 - `F1`: User Guide
 - `Ctrl + Mouse Wheel`: Zoom UI (75% to 175%)
 - `Enter` (in Chat): Send message
+
+## Common Pitfalls & Safety
+
+- **A pattern that is fine on short text can hang on long text.** Nested quantifiers such as
+  `(a+)+` backtrack; Backtrack Lab rates them `high`. Rewrite before shipping.
+- **Chat sends your data out.** The assistant sends the active pattern and haystack to the model
+  you chose. With a cloud provider that leaves your machine; use a local Ollama or LM Studio model
+  for private logs or tokens.
+- **The LLM setup is shared.** `~/.craft/ai_config.json` is used by all craft apps; a change
+  here changes the model they use too.
+- **Saved sessions** live in `%LOCALAPPDATA%\regexcraft\regexcraft.db`, including the haystack
+  text. Do not save secrets you would not keep on disk.
+- **Byte steps are not a security tool.** base64 and hex are encodings, not encryption.
+
+## Planned Extensions
+
+No roadmap file in this repo (as of 2026-12-13).
