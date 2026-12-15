@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (2026-12-15)
+
+- **i18n (`CRAFT_I18N_STANDARD`)**: adopted pinned upstream `craft-i18n` (`249a41bd9306a1b34330ac94e596a1a8b881378a`) with `@id` catalogs (`i18n/en.tsv`, `de.tsv`, `fr.tsv`, `es.tsv`, plus `en-XA.tsv` and `ar-XB.tsv`), real German umlauts (`Ä Ö Ü ä ö ü ß`), sidebar + `View -> Language` picker (`Auto (System)` + `EN`/`DE`/`FR`/`ES`), and `docs/i18n.md`.
+- **Assistant Chat (`crates/regexcraft-app/src/chat_view.rs`)**: grounded system prompt (live pattern, flags, match count, ReDoS risk, haystack), clickable provider/model pill, context token meter, View Prompt inspector, Local & Private vs Cloud privacy banner, localized quick-prompt chips, Copy + one-click `Use pattern` extraction from fenced regex replies, and local JSONL transcript persistence.
+- **LLM Setup (`crates/regexcraft-app/src/llm_settings.rs`)**: auto-discovery of local models and Ollama VRAM/residents on first open, `[VRAM]` / `[embed]` model badges, `[file]` / `[env]` / `[not set]` API key badges, transcript persistence toggle, and full i18n.
+
 ## RegexCraft v0.2.0 (2026-12-04)
 
 - **Live Regex Studio**: live-as-you-type matching over multiline haystacks with inline `LayoutJob` match highlighting, `VALID` / `SYNTAX ERROR` badge, `i/m/s/x` flag pills, and 6 real-world presets.

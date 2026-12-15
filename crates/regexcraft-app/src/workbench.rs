@@ -12,7 +12,7 @@ use crate::app::{InspectorTab, Page, RegexCraftApp};
 use crate::theme::{card_frame, kpi_card, palette, pill_badge, risk_colors, Palette};
 use eframe::egui::{self, text::LayoutJob, FontId, RichText, TextFormat};
 use regexcraft_core::{
-    generate_code_snippet, supported_pipeline_steps, CodeLang, Command, MatchRecord,
+    generate_code_snippet, supported_pipeline_steps, tid, CodeLang, Command, MatchRecord,
 };
 
 struct Preset {
@@ -63,17 +63,27 @@ const PRESETS: &[Preset] = &[
 
 /// Shared top Pattern Bar with live status pill, flag toggles (`i/m/s/x`), and presets.
 pub fn render_pattern_bar(app: &mut RegexCraftApp, ui: &mut egui::Ui, pal: &Palette) {
+    let l = app.locale;
     card_frame(pal).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Pattern").strong());
+            ui.label(RichText::new(tid(l, "studio.pattern", "Pattern")).strong());
             if app.live_error.is_none() {
-                pill_badge(ui, "VALID", pal.ok, pal.ok_bg);
+                pill_badge(ui, tid(l, "studio.valid", "VALID"), pal.ok, pal.ok_bg);
             } else {
-                pill_badge(ui, "SYNTAX ERROR", pal.err, pal.err_bg);
+                pill_badge(
+                    ui,
+                    tid(l, "studio.syntax_error", "SYNTAX ERROR"),
+                    pal.err,
+                    pal.err_bg,
+                );
             }
 
             ui.separator();
-            ui.label(RichText::new("Flags:").color(pal.text_muted).size(12.0));
+            ui.label(
+                RichText::new(tid(l, "studio.flags", "Flags:"))
+                    .color(pal.text_muted)
+                    .size(12.0),
+            );
             for (flag, tip, val) in [
                 (
                     "i",
@@ -110,7 +120,7 @@ pub fn render_pattern_bar(app: &mut RegexCraftApp, ui: &mut egui::Ui, pal: &Pale
 
             ui.separator();
             egui::ComboBox::from_id_salt("regexcraft_presets_combo")
-                .selected_text("Load preset...")
+                .selected_text(tid(l, "studio.load_preset", "Load preset..."))
                 .show_ui(ui, |ui| {
                     for p in PRESETS {
                         if ui.selectable_label(false, p.name).clicked() {
@@ -122,7 +132,10 @@ pub fn render_pattern_bar(app: &mut RegexCraftApp, ui: &mut egui::Ui, pal: &Pale
                     }
                 });
 
-            if ui.button("Copy pattern").clicked() {
+            if ui
+                .button(tid(l, "studio.copy_pattern", "Copy pattern"))
+                .clicked()
+            {
                 ui.ctx().copy_text(app.flags.apply_to(&app.pattern));
                 app.status_line = "Pattern copied to clipboard".to_string();
             }
@@ -231,11 +244,12 @@ pub fn render_live_studio(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         }
     };
 
+    let l = app.locale;
     ui.horizontal_wrapped(|ui| {
         kpi_card(
             ui,
             &pal,
-            "LIVE MATCHES",
+            tid(l, "studio.kpi.matches", "LIVE MATCHES"),
             &match_count.to_string(),
             if match_count > 0 {
                 pal.ok
@@ -246,12 +260,24 @@ pub fn render_live_studio(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         kpi_card(
             ui,
             &pal,
-            "CAPTURE GROUPS",
+            tid(l, "studio.kpi.groups", "CAPTURE GROUPS"),
             &group_count.to_string(),
             pal.accent,
         );
-        kpi_card(ui, &pal, "REDOS RISK", &risk_str.to_uppercase(), risk_fg);
-        kpi_card(ui, &pal, "ACTIVE FLAGS", &flags_disp, pal.text);
+        kpi_card(
+            ui,
+            &pal,
+            tid(l, "studio.kpi.risk", "REDOS RISK"),
+            &risk_str.to_uppercase(),
+            risk_fg,
+        );
+        kpi_card(
+            ui,
+            &pal,
+            tid(l, "studio.kpi.flags", "ACTIVE FLAGS"),
+            &flags_disp,
+            pal.text,
+        );
     });
     ui.add_space(6.0);
 
@@ -263,9 +289,12 @@ pub fn render_live_studio(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         // LEFT PANE
         card_frame(&pal).show(&mut cols[0], |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Live Highlighted Matches").strong());
                 ui.label(
-                    RichText::new(format!("({match_count} found)"))
+                    RichText::new(tid(l, "studio.live_highlights", "Live Highlighted Matches"))
+                        .strong(),
+                );
+                ui.label(
+                    RichText::new(format!("({match_count})"))
                         .color(pal.text_muted)
                         .size(12.0),
                 );
@@ -298,8 +327,18 @@ pub fn render_live_studio(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
 
         card_frame(&pal).show(&mut cols[0], |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Test Text (Haystack -- multiline)").strong());
-                if ui.small_button("Clear").clicked() {
+                ui.label(
+                    RichText::new(tid(
+                        l,
+                        "studio.haystack",
+                        "Test Text (Haystack -- multiline)",
+                    ))
+                    .strong(),
+                );
+                if ui
+                    .small_button(tid(l, "ui.common.clear", "Clear"))
+                    .clicked()
+                {
                     app.haystack.clear();
                 }
             });
@@ -321,17 +360,25 @@ pub fn render_live_studio(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         // RIGHT PANE: Tabbed Inspector
         card_frame(&pal).show(&mut cols[1], |ui| {
             ui.horizontal_wrapped(|ui| {
-                for (tab, label) in [
-                    (InspectorTab::Explain, "Explain Pattern"),
-                    (InspectorTab::Matches, "All Matches & Groups"),
-                    (InspectorTab::Trace, "Step Trace"),
+                for (tab, id, fallback) in [
+                    (
+                        InspectorTab::Explain,
+                        "studio.tab.explain",
+                        "Explain Pattern",
+                    ),
+                    (
+                        InspectorTab::Matches,
+                        "studio.tab.matches",
+                        "All Matches & Groups",
+                    ),
+                    (InspectorTab::Trace, "studio.tab.trace", "Step Trace"),
                 ] {
                     let selected = app.inspector_tab == tab;
-                    let btn = egui::Button::new(RichText::new(label).strong().color(if selected {
-                        pal.accent
-                    } else {
-                        pal.text
-                    }))
+                    let btn = egui::Button::new(
+                        RichText::new(tid(l, id, fallback))
+                            .strong()
+                            .color(if selected { pal.accent } else { pal.text }),
+                    )
                     .fill(if selected {
                         pal.accent_bg
                     } else {
@@ -490,10 +537,11 @@ fn render_trace_tab(app: &RegexCraftApp, ui: &mut egui::Ui, pal: &Palette) {
                 .striped(true)
                 .spacing([12.0, 3.0])
                 .show(ui, |ui| {
-                    ui.label(RichText::new("Step").strong());
-                    ui.label(RichText::new("Byte").strong());
-                    ui.label(RichText::new("Char").strong());
-                    ui.label(RichText::new("Action").strong());
+                    let l = app.locale;
+                    ui.label(RichText::new(tid(l, "studio.trace.step", "Step")).strong());
+                    ui.label(RichText::new(tid(l, "studio.trace.byte", "Byte")).strong());
+                    ui.label(RichText::new(tid(l, "studio.trace.char", "Char")).strong());
+                    ui.label(RichText::new(tid(l, "studio.trace.action", "Action")).strong());
                     ui.end_row();
                     for s in &t.steps {
                         ui.monospace(s.step.to_string());
@@ -523,6 +571,7 @@ fn render_trace_tab(app: &RegexCraftApp, ui: &mut egui::Ui, pal: &Palette) {
 /// Workbench 2: Live Find & Replace + 6-Language Code Export + SQLite Saved Sessions.
 pub fn render_replace_export(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
     let pal = palette(app.dark_mode);
+    let l = app.locale;
     app.sync_live_analysis();
 
     render_pattern_bar(app, ui, &pal);
@@ -531,16 +580,23 @@ pub fn render_replace_export(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
     // Card 1: Live Find & Replace
     card_frame(&pal).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Find & Replace Preview").strong().size(15.0));
-            ui.checkbox(&mut app.replace_all, "Replace all");
+            ui.label(
+                RichText::new(tid(l, "replace.title", "Find & Replace Preview"))
+                    .strong()
+                    .size(15.0),
+            );
+            ui.checkbox(&mut app.replace_all, tid(l, "replace.all", "Replace all"));
             if let Some(rep) = &app.live_replace {
                 pill_badge(
                     ui,
-                    &format!("{} replacement(s)", rep.replacements_made),
+                    &format!("{}x", rep.replacements_made),
                     pal.ok,
                     pal.ok_bg,
                 );
-                if ui.button("Copy replaced output").clicked() {
+                if ui
+                    .button(tid(l, "replace.copy_output", "Copy replaced output"))
+                    .clicked()
+                {
                     ui.ctx().copy_text(rep.output.clone());
                     app.status_line = "Replaced output copied to clipboard".to_string();
                 }
@@ -548,7 +604,7 @@ pub fn render_replace_export(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         });
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label("Replacement:");
+            ui.label(tid(l, "replace.label", "Replacement:"));
             ui.add(
                 egui::TextEdit::singleline(&mut app.replacement)
                     .font(egui::TextStyle::Monospace)
@@ -580,7 +636,11 @@ pub fn render_replace_export(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
     card_frame(&pal).show(ui, |ui| {
         let code = generate_code_snippet(&app.pattern, app.flags, app.code_lang);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Export Code Snippet").strong().size(15.0));
+            ui.label(
+                RichText::new(tid(l, "replace.export_title", "Export Code Snippet"))
+                    .strong()
+                    .size(15.0),
+            );
             for lang in CodeLang::ALL {
                 let selected = app.code_lang == lang;
                 let btn = egui::Button::new(RichText::new(lang.label()).color(if selected {
@@ -597,7 +657,10 @@ pub fn render_replace_export(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
                     app.code_lang = lang;
                 }
             }
-            if ui.button("Copy code").clicked() {
+            if ui
+                .button(tid(l, "replace.copy_code", "Copy code"))
+                .clicked()
+            {
                 ui.ctx().copy_text(code.clone());
                 app.status_line = format!("Copied {} snippet", app.code_lang.label());
             }
@@ -618,10 +681,17 @@ pub fn render_replace_export(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
     // Card 3: Interactive Saved Sessions (SQLite)
     card_frame(&pal).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Saved Sessions (SQLite)").strong().size(15.0));
-            ui.label("Name:");
+            ui.label(
+                RichText::new(tid(l, "replace.saves_title", "Saved Sessions (SQLite)"))
+                    .strong()
+                    .size(15.0),
+            );
+            ui.label(tid(l, "replace.session_name", "Name:"));
             ui.text_edit_singleline(&mut app.session_name);
-            if ui.button("Save current").clicked() {
+            if ui
+                .button(tid(l, "replace.save_current", "Save current"))
+                .clicked()
+            {
                 app.run(Command::SaveSession {
                     name: app.session_name.clone(),
                     pattern: app.pattern.clone(),
@@ -629,7 +699,7 @@ pub fn render_replace_export(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
                 });
                 app.refresh_saved_sessions();
             }
-            if ui.button("Refresh").clicked() {
+            if ui.button(tid(l, "ui.common.refresh", "Refresh")).clicked() {
                 app.refresh_saved_sessions();
             }
         });
@@ -645,7 +715,7 @@ pub fn render_replace_export(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
             let sessions = app.saved_sessions.clone();
             for s in sessions {
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Load").clicked() {
+                    if ui.button(tid(l, "ui.common.load", "Load")).clicked() {
                         app.pattern = s.pattern.clone();
                         app.haystack = s.haystack.clone();
                         app.session_name = s.name.clone();
@@ -676,10 +746,15 @@ pub fn render_backtrack_lab(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         return;
     };
 
+    let l = app.locale;
     let (fg, bg) = risk_colors(&pal, &r.risk);
     card_frame(&pal).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("ReDoS Risk Verdict").strong().size(16.0));
+            ui.label(
+                RichText::new(tid(l, "backtrack.verdict", "ReDoS Risk Verdict"))
+                    .strong()
+                    .size(16.0),
+            );
             pill_badge(ui, &r.risk.to_uppercase(), fg, bg);
             ui.label(
                 RichText::new(format!(
@@ -692,15 +767,20 @@ pub fn render_backtrack_lab(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         ui.add_space(6.0);
         ui.label(&r.verdict);
         ui.add_space(6.0);
-        ui.label(RichText::new("Diagnostic findings:").strong());
+        ui.label(RichText::new(tid(l, "backtrack.findings", "Diagnostic findings:")).strong());
         for reason in &r.reasons {
             ui.label(format!("  * {reason}"));
         }
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Generated evil input:").strong());
+            ui.label(
+                RichText::new(tid(l, "backtrack.evil_input", "Generated evil input:")).strong(),
+            );
             ui.monospace(&r.evil_input);
-            if ui.button("Test in Live Studio").clicked() {
+            if ui
+                .button(tid(l, "backtrack.test_studio", "Test in Live Studio"))
+                .clicked()
+            {
                 app.haystack = r.evil_input.clone();
                 app.goto(Page::Tracer, 0);
             }
@@ -711,7 +791,14 @@ pub fn render_backtrack_lab(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
 
     // Visual horizontal timing bar chart
     card_frame(&pal).show(ui, |ui| {
-        ui.label(RichText::new("Capped Evil-Input Timing Probe (Rust linear-time reference)").strong());
+        ui.label(
+            RichText::new(tid(
+                l,
+                "backtrack.probe_title",
+                "Capped Evil-Input Timing Probe (Rust linear-time reference)",
+            ))
+            .strong(),
+        );
         ui.label(
             RichText::new(
                 "Note: Rust's regex-automata guarantees linear time; the AST risk verdict above warns about PCRE / JS / Python engines.",
@@ -738,9 +825,18 @@ pub fn render_backtrack_lab(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
 /// Workbench 4: CyberChef-style Byte Pipeline with clickable step chips.
 pub fn render_byte_pipeline(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
     let pal = palette(app.dark_mode);
+    let l = app.locale;
 
     card_frame(&pal).show(ui, |ui| {
-        ui.label(RichText::new("Byte Pipeline (CyberChef-style Transform Chain)").strong().size(15.0));
+        ui.label(
+            RichText::new(tid(
+                l,
+                "pipeline.title",
+                "Byte Pipeline (CyberChef-style Transform Chain)",
+            ))
+            .strong()
+            .size(15.0),
+        );
         ui.label(
             RichText::new("Click any step chip below to append it to the pipeline, then run or send the output directly to the Regex Haystack.")
                 .color(pal.text_muted)
@@ -764,7 +860,7 @@ pub fn render_byte_pipeline(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         ui.add_space(6.0);
 
         ui.horizontal(|ui| {
-            ui.label("Steps:");
+            ui.label(tid(l, "pipeline.steps", "Steps:"));
             let resp = ui.add(
                 egui::TextEdit::singleline(&mut app.pipeline_steps)
                     .font(egui::TextStyle::Monospace)
@@ -776,23 +872,39 @@ pub fn render_byte_pipeline(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         });
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Run pipeline").clicked() {
+            if ui.button(tid(l, "pipeline.run", "Run pipeline")).clicked() {
                 app.run_pipeline();
             }
-            if ui.button("Clear steps").clicked() {
+            if ui
+                .button(tid(l, "pipeline.clear_steps", "Clear steps"))
+                .clicked()
+            {
                 app.pipeline_steps.clear();
                 app.pipeline = None;
             }
             if let Some(p) = app.pipeline.clone() {
-                if ui.button("Swap output -> input").clicked() {
+                if ui
+                    .button(tid(l, "pipeline.swap", "Swap output -> input"))
+                    .clicked()
+                {
                     app.pipeline_input = p.output.clone();
                     app.run_pipeline();
                 }
-                if ui.button("Copy output").clicked() {
+                if ui
+                    .button(tid(l, "pipeline.copy_output", "Copy output"))
+                    .clicked()
+                {
                     ui.ctx().copy_text(p.output.clone());
                     app.status_line = "Pipeline output copied".to_string();
                 }
-                if ui.button("Send output to Regex Haystack").clicked() {
+                if ui
+                    .button(tid(
+                        l,
+                        "pipeline.send_haystack",
+                        "Send output to Regex Haystack",
+                    ))
+                    .clicked()
+                {
                     app.haystack = p.output;
                     app.goto(Page::Tracer, 0);
                 }
@@ -804,7 +916,7 @@ pub fn render_byte_pipeline(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
 
     ui.columns(2, |cols| {
         card_frame(&pal).show(&mut cols[0], |ui| {
-            ui.label(RichText::new("Input (multiline)").strong());
+            ui.label(RichText::new(tid(l, "pipeline.input", "Input (multiline)")).strong());
             let resp = ui.add(
                 egui::TextEdit::multiline(&mut app.pipeline_input)
                     .font(egui::TextStyle::Monospace)
@@ -817,7 +929,7 @@ pub fn render_byte_pipeline(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         });
 
         card_frame(&pal).show(&mut cols[1], |ui| {
-            ui.label(RichText::new("Final Output").strong());
+            ui.label(RichText::new(tid(l, "pipeline.output", "Final Output")).strong());
             let mut out_text = app
                 .pipeline
                 .as_ref()
@@ -836,7 +948,14 @@ pub fn render_byte_pipeline(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
     if let Some(p) = &app.pipeline {
         ui.add_space(6.0);
         card_frame(&pal).show(ui, |ui| {
-            ui.label(RichText::new("Step-by-Step Intermediate Results").strong());
+            ui.label(
+                RichText::new(tid(
+                    l,
+                    "pipeline.intermediate",
+                    "Step-by-Step Intermediate Results",
+                ))
+                .strong(),
+            );
             for (idx, (step, mid)) in p
                 .steps_applied
                 .iter()
@@ -861,6 +980,7 @@ pub fn render_byte_pipeline(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
 /// Workbench 5: Two-column Test Generator (Must Match vs Must Fail).
 pub fn render_testgen_lab(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
     let pal = palette(app.dark_mode);
+    let l = app.locale;
     app.sync_live_analysis();
 
     render_pattern_bar(app, ui, &pal);
@@ -868,22 +988,32 @@ pub fn render_testgen_lab(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
 
     card_frame(&pal).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Test-Case Generator").strong().size(15.0));
-            ui.label("Count:");
+            ui.label(
+                RichText::new(tid(l, "testgen.title", "Test-Case Generator"))
+                    .strong()
+                    .size(15.0),
+            );
+            ui.label(tid(l, "testgen.count", "Count:"));
             ui.add(egui::DragValue::new(&mut app.gen_count).range(1..=32));
-            ui.label("Seed:");
+            ui.label(tid(l, "testgen.seed", "Seed:"));
             ui.add(egui::DragValue::new(&mut app.gen_seed));
-            if ui.button("Generate").clicked() {
+            if ui.button(tid(l, "testgen.generate", "Generate")).clicked() {
                 app.run_gen_tests();
             }
             if let Some(g) = app.gen_tests.clone() {
-                if ui.button("Send all to Haystack").clicked() {
+                if ui
+                    .button(tid(l, "testgen.send_haystack", "Send all to Haystack"))
+                    .clicked()
+                {
                     let mut lines = g.matching.clone();
                     lines.extend(g.near_miss.clone());
                     app.haystack = lines.join("\n");
                     app.goto(Page::Tracer, 0);
                 }
-                if ui.button("Copy JSON").clicked() {
+                if ui
+                    .button(tid(l, "testgen.copy_json", "Copy JSON"))
+                    .clicked()
+                {
                     if let Ok(js) = serde_json::to_string_pretty(&g) {
                         ui.ctx().copy_text(js);
                         app.status_line = "Test fixtures copied as JSON".to_string();
@@ -899,10 +1029,14 @@ pub fn render_testgen_lab(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
         ui.columns(2, |cols| {
             card_frame(&pal).show(&mut cols[0], |ui| {
                 ui.horizontal(|ui| {
-                    pill_badge(ui, "MUST MATCH", pal.ok, pal.ok_bg);
+                    pill_badge(
+                        ui,
+                        tid(l, "testgen.must_match", "MUST MATCH"),
+                        pal.ok,
+                        pal.ok_bg,
+                    );
                     ui.label(
-                        RichText::new(format!("{} sample(s)", g.matching.len()))
-                            .color(pal.text_muted),
+                        RichText::new(format!("({})", g.matching.len())).color(pal.text_muted),
                     );
                 });
                 ui.add_space(4.0);
@@ -913,10 +1047,14 @@ pub fn render_testgen_lab(app: &mut RegexCraftApp, ui: &mut egui::Ui) {
 
             card_frame(&pal).show(&mut cols[1], |ui| {
                 ui.horizontal(|ui| {
-                    pill_badge(ui, "NEAR-MISS (MUST FAIL)", pal.err, pal.err_bg);
+                    pill_badge(
+                        ui,
+                        tid(l, "testgen.near_miss", "NEAR-MISS (MUST FAIL)"),
+                        pal.err,
+                        pal.err_bg,
+                    );
                     ui.label(
-                        RichText::new(format!("{} sample(s)", g.near_miss.len()))
-                            .color(pal.text_muted),
+                        RichText::new(format!("({})", g.near_miss.len())).color(pal.text_muted),
                     );
                 });
                 ui.add_space(4.0);

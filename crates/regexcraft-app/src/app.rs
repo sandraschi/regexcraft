@@ -1,37 +1,22 @@
 //! RegexCraft L3 Native Desktop Studio (`eframe` / `egui` 0.37).
 
+use crate::chat_view;
 use crate::help_view;
 use crate::llm_settings::LlmSettingsState;
 use crate::subapps;
 use crate::theme::{apply_app_theme, palette};
 use crate::workbench;
 use eframe::egui::{self, Color32, RichText};
-use regexcraft_core::craft_ai_core::CraftAiConfig;
 use regexcraft_core::{
-    complete_live, default_db_path, explain_pattern, find_all_matches, list_sessions,
-    replace_preview, AllMatchesResult, BacktrackReport, CodeLang, Command, ExplainToken,
-    GenTestsResult, PipelineResult, RegexEngine, RegexFlags, ReplaceResult, SavedSession,
+    default_db_path, explain_pattern, find_all_matches, i18n, i18n_fmt, list_sessions,
+    replace_preview, tid, AllMatchesResult, BacktrackReport, CodeLang, Command, ExplainToken,
+    GenTestsResult, Lang, PipelineResult, RegexEngine, RegexFlags, ReplaceResult, SavedSession,
     TraceResult, APP_VERSION,
 };
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::Receiver;
 
 const ATTRIBUTION_MD: &str = include_str!("../../../ATTRIBUTION.md");
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AppLocale {
-    En,
-    De,
-}
-
-impl AppLocale {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::En => "English",
-            Self::De => "Deutsch",
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -68,7 +53,7 @@ pub struct RegexCraftApp {
     pub page: Page,
     pub subpage: usize,
     pub inspector_tab: InspectorTab,
-    pub locale: AppLocale,
+    pub locale: Lang,
     pub dark_mode: bool,
     pub zoom_factor: f32,
     pub status_line: String,
@@ -102,8 +87,9 @@ pub struct RegexCraftApp {
     pub chat_input: String,
     pub chat_history: Vec<(String, String)>,
     pub chat_busy: bool,
+    pub chat_show_prompt: bool,
     pub chat_error: Option<String>,
-    chat_rx: Option<Receiver<Result<(String, u128), String>>>,
+    pub chat_rx: Option<Receiver<Result<(String, u128), String>>>,
     pub llm_settings: LlmSettingsState,
     pub help_tab: HelpTab,
     pub show_palette: bool,
@@ -121,6 +107,7 @@ impl Default for RegexCraftApp {
 
 impl RegexCraftApp {
     pub fn with_db_path(db_path: PathBuf) -> Self {
+        i18n::init();
         let engine = RegexEngine::open_or_seed(&db_path).unwrap_or_default();
         let saved_sessions = list_sessions(&db_path).unwrap_or_default();
         let pattern = engine.active_pattern.clone();
@@ -131,7 +118,7 @@ impl RegexCraftApp {
             page: Page::Tracer,
             subpage: 0,
             inspector_tab: InspectorTab::Explain,
-            locale: AppLocale::En,
+            locale: Lang::En,
             dark_mode: true,
             zoom_factor: 1.0,
             status_line: format!("RegexCraft Studio v{APP_VERSION} ready -- live evaluation on"),
@@ -159,6 +146,7 @@ impl RegexCraftApp {
             chat_input: String::new(),
             chat_history: Vec::new(),
             chat_busy: false,
+            chat_show_prompt: false,
             chat_error: None,
             chat_rx: None,
             llm_settings: LlmSettingsState::default(),
@@ -289,178 +277,7 @@ impl RegexCraftApp {
         }
     }
 
-    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
-        let zoom_delta = ctx.input(|i| {
-            if i.modifiers.ctrl {
-                i.smooth_scroll_delta.y
-            } else {
-                0.0
-            }
-        });
-        if zoom_delta.abs() > 0.1 {
-            let step = if zoom_delta > 0.0 { 0.1 } else { -0.1 };
-            self.zoom_factor = (self.zoom_factor + step).clamp(0.75, 1.75);
-            ctx.set_zoom_factor(self.zoom_factor);
-        }
-        if ctx.input(|i| i.key_pressed(egui::Key::F1)) {
-            self.goto(Page::Help, 0);
-        }
-        if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::K)) {
-            self.show_palette = !self.show_palette;
-        }
-    }
-
-    pub fn render_menu_bar(&mut self, ui: &mut egui::Ui) {
-        egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("File", |ui| {
-                if ui.button("Save Sessions to SQLite").clicked() {
-                    self.persist();
-                    self.status_line = format!("Saved to {}", self.db_path.display());
-                    ui.close();
-                }
-                if ui.button("Reset Demo Pattern").clicked() {
-                    self.pattern = regexcraft_core::DEFAULT_PATTERN.to_string();
-                    self.haystack = regexcraft_core::DEFAULT_HAYSTACK.to_string();
-                    self.flags = RegexFlags::default();
-                    self.sync_live_analysis();
-                    ui.close();
-                }
-            });
-            ui.menu_button("Edit", |ui| {
-                if ui.button("Clear Haystack").clicked() {
-                    self.haystack.clear();
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("LLM Setup...").clicked() {
-                    self.goto(Page::LlmSettings, 0);
-                    ui.close();
-                }
-            });
-            ui.menu_button("View", |ui| {
-                if ui
-                    .button(if self.dark_mode {
-                        "Switch to Light Theme"
-                    } else {
-                        "Switch to Dark Theme"
-                    })
-                    .clicked()
-                {
-                    self.dark_mode = !self.dark_mode;
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("English").clicked() {
-                    self.locale = AppLocale::En;
-                    ui.close();
-                }
-                if ui.button("Deutsch").clicked() {
-                    self.locale = AppLocale::De;
-                    ui.close();
-                }
-            });
-            ui.menu_button("Insert", |ui| {
-                if ui.button("Email Snippet").clicked() {
-                    self.pattern =
-                        r"(?P<user>[A-Za-z0-9._%+-]+)@(?P<host>[A-Za-z0-9.-]+)\.(?P<tld>[A-Za-z]{2,})"
-                            .to_string();
-                    self.haystack =
-                        "From: alice@example.com\nCc: bob@studio.org".to_string();
-                    ui.close();
-                }
-                if ui.button("Log-Line Snippet").clicked() {
-                    self.pattern =
-                        r"(?P<date>\d{4}-\d{2}-\d{2}) \[(?P<level>INFO|WARN|ERROR)\] (?P<msg>.+)"
-                            .to_string();
-                    self.haystack =
-                        "2026-12-04 [INFO] booted\n2026-12-04 [ERROR] timeout".to_string();
-                    ui.close();
-                }
-                if ui.button("Evil ReDoS Demo (a+)+$").clicked() {
-                    self.pattern = r"(a+)+$".to_string();
-                    self.goto(Page::Backtrack, 0);
-                    ui.close();
-                }
-            });
-            ui.menu_button("Modify", |ui| {
-                if ui.button("Anchor Pattern (\\A...\\z)").clicked() {
-                    if !self.pattern.starts_with("\\A") {
-                        self.pattern = format!("\\A(?:{})\\z", self.pattern);
-                    }
-                    ui.close();
-                }
-            });
-            ui.menu_button("Commands", |ui| {
-                if ui.button("Command Palette (Ctrl+K)").clicked() {
-                    self.show_palette = true;
-                    ui.close();
-                }
-                if ui.button("Refresh Status").clicked() {
-                    self.run(Command::Status);
-                    ui.close();
-                }
-                if ui.button("Check Backtracking Risk").clicked() {
-                    self.run(Command::CheckBacktrack {
-                        pattern: self.pattern.clone(),
-                    });
-                    self.sync_live_analysis();
-                    self.goto(Page::Backtrack, 0);
-                    ui.close();
-                }
-                if ui.button("Sync Live Analysis").clicked() {
-                    self.last_eval_key.clear();
-                    self.sync_live_analysis();
-                    self.status_line = "Live analysis refreshed.".to_string();
-                    ui.close();
-                }
-                if ui.button("Refresh Saved Sessions").clicked() {
-                    self.run(Command::ListSaves);
-                    self.refresh_saved_sessions();
-                    ui.close();
-                }
-            });
-            ui.menu_button("Window", |ui| {
-                for (label, page) in [
-                    ("1. Live Studio", Page::Tracer),
-                    ("2. Replace & Export", Page::Groups),
-                    ("3. Backtrack Lab", Page::Backtrack),
-                    ("4. Byte Pipeline", Page::Pipeline),
-                    ("5. Test Generator", Page::TestGen),
-                    ("Assistant Chat", Page::Chat),
-                    ("LLM Setup", Page::LlmSettings),
-                ] {
-                    if ui.button(label).clicked() {
-                        self.goto(page, 0);
-                        ui.close();
-                    }
-                }
-            });
-            ui.menu_button("Help", |ui| {
-                if ui.button("User Guide (F1)").clicked() {
-                    self.goto(Page::Help, 0);
-                    ui.close();
-                }
-                if ui.button("Command Palette (Ctrl+K)").clicked() {
-                    self.show_palette = true;
-                    ui.close();
-                }
-                if ui.button("Keyboard Shortcuts").clicked() {
-                    self.show_shortcuts = true;
-                    ui.close();
-                }
-                if ui.button("Licenses").clicked() {
-                    self.show_licenses = true;
-                    ui.close();
-                }
-                if ui.button("About").clicked() {
-                    self.show_about = true;
-                    ui.close();
-                }
-            });
-        });
-    }
-
-    fn poll_chat(&mut self, ctx: &egui::Context) {
+    pub fn poll_chat(&mut self, ctx: &egui::Context) {
         if self.chat_busy {
             ctx.request_repaint();
         }
@@ -484,131 +301,246 @@ impl RegexCraftApp {
         }
     }
 
-    fn send_chat_message(&mut self) {
-        let q = std::mem::take(&mut self.chat_input);
-        let trimmed = q.trim().to_string();
-        if trimmed.is_empty() || self.chat_busy {
-            return;
-        }
-        let cfg = CraftAiConfig::load();
-        if cfg.model.trim().is_empty() {
-            self.chat_input = trimmed;
-            self.chat_error = Some("No model selected -- pick one in LLM Setup.".to_string());
-            return;
-        }
-        self.chat_error = None;
-        self.chat_history.push(("user".to_string(), trimmed));
-
-        let system_prompt = format!(
-            "You are the RegexCraft assistant. Help the user analyze, debug, and optimize regular expressions, capture groups, backtracking risk, and byte pipelines. Be concise and accurate.\nActive pattern: {}\nFlags: {}\nActive haystack: {}",
-            self.pattern,
-            self.flags.flag_string(),
-            self.haystack
-        );
-        let history = self.chat_history.clone();
-        let (tx, rx) = mpsc::channel();
-        self.chat_rx = Some(rx);
-        self.chat_busy = true;
-        self.status_line = format!("Querying {} / {}...", cfg.provider, cfg.model);
-        std::thread::spawn(move || {
-            let res = complete_live(&cfg, &system_prompt, &history).map_err(|e| e.to_string());
-            let _ = tx.send(res);
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        let zoom_delta = ctx.input(|i| {
+            if i.modifiers.ctrl {
+                i.smooth_scroll_delta.y
+            } else {
+                0.0
+            }
         });
+        if zoom_delta.abs() > 0.1 {
+            let step = if zoom_delta > 0.0 { 0.1 } else { -0.1 };
+            self.zoom_factor = (self.zoom_factor + step).clamp(0.75, 1.75);
+            ctx.set_zoom_factor(self.zoom_factor);
+        }
+        if ctx.input(|i| i.key_pressed(egui::Key::F1)) {
+            self.goto(Page::Help, 0);
+        }
+        if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::K)) {
+            self.show_palette = !self.show_palette;
+        }
     }
 
-    fn render_chat(&mut self, ui: &mut egui::Ui) {
-        self.poll_chat(ui.ctx());
-        let cfg = CraftAiConfig::load();
-        let model_label = if cfg.model.trim().is_empty() {
-            "(no model selected)".to_string()
-        } else {
-            cfg.model.clone()
-        };
-        let err_color = if self.dark_mode {
-            Color32::from_rgb(248, 113, 113)
-        } else {
-            Color32::from_rgb(185, 28, 28)
-        };
-
-        ui.horizontal_wrapped(|ui| {
-            ui.heading("Assistant Chat");
-            if ui
-                .button(format!("{} / {}", cfg.provider, model_label))
-                .on_hover_text("Open LLM Setup")
-                .clicked()
-            {
-                self.goto(Page::LlmSettings, 0);
-            }
-            if ui.button("Clear").clicked() {
-                self.chat_history.clear();
-                self.chat_error = None;
-            }
-        });
-        ui.label(format!(
-            "Active context: pattern={:?} | flags={:?}",
-            self.pattern,
-            self.flags.flag_string()
-        ));
-        ui.separator();
-
-        if cfg.model.trim().is_empty() {
-            ui.horizontal(|ui| {
-                ui.colored_label(err_color, "No model selected in ~/.craft/ai_config.json.");
-                if ui.button("Open LLM Setup").clicked() {
+    pub fn render_menu_bar(&mut self, ui: &mut egui::Ui) {
+        let l = self.locale;
+        egui::MenuBar::new().ui(ui, |ui| {
+            ui.menu_button(tid(l, "menu.file", "File"), |ui| {
+                if ui
+                    .button(tid(l, "menu.file.save_sqlite", "Save Sessions to SQLite"))
+                    .clicked()
+                {
+                    self.persist();
+                    self.status_line = format!("Saved to {}", self.db_path.display());
+                    ui.close();
+                }
+                if ui
+                    .button(tid(l, "menu.file.reset_demo", "Reset Demo Pattern"))
+                    .clicked()
+                {
+                    self.pattern = regexcraft_core::DEFAULT_PATTERN.to_string();
+                    self.haystack = regexcraft_core::DEFAULT_HAYSTACK.to_string();
+                    self.flags = RegexFlags::default();
+                    self.sync_live_analysis();
+                    ui.close();
+                }
+            });
+            ui.menu_button(tid(l, "menu.edit", "Edit"), |ui| {
+                if ui
+                    .button(tid(l, "menu.edit.clear_haystack", "Clear Haystack"))
+                    .clicked()
+                {
+                    self.haystack.clear();
+                    ui.close();
+                }
+                ui.separator();
+                if ui
+                    .button(tid(l, "menu.edit.llm_setup", "LLM Setup..."))
+                    .clicked()
+                {
                     self.goto(Page::LlmSettings, 0);
+                    ui.close();
                 }
             });
-        }
-
-        egui::ScrollArea::vertical()
-            .id_salt("regexcraft_chat_scroll")
-            .max_height(360.0)
-            .show(ui, |ui| {
-                if self.chat_history.is_empty() {
-                    ui.label("Ask about your active pattern, capture groups, backtracking risk, or byte pipeline.");
+            ui.menu_button(tid(l, "menu.view", "View"), |ui| {
+                let theme_btn = if self.dark_mode {
+                    tid(l, "menu.view.light_theme", "Switch to Light Theme")
+                } else {
+                    tid(l, "menu.view.dark_theme", "Switch to Dark Theme")
+                };
+                if ui.button(theme_btn).clicked() {
+                    self.dark_mode = !self.dark_mode;
+                    ui.close();
                 }
-                for (who, msg) in &self.chat_history {
-                    let label = if who == "user" { "You" } else { "Assistant" };
-                    ui.label(RichText::new(format!("{label}:")).strong());
-                    ui.label(msg);
-                    ui.add_space(4.0);
+                ui.separator();
+                ui.label(RichText::new(tid(l, "menu.view.language", "Language")).strong());
+                if ui
+                    .button(tid(l, "menu.view.auto_locale", "Auto (System)"))
+                    .clicked()
+                {
+                    self.locale = i18n::system_lang();
+                    ui.close();
                 }
-                if self.chat_busy {
-                    ui.label(RichText::new("Thinking...").italics());
+                for loc in Lang::OFFERED {
+                    if ui
+                        .selectable_label(self.locale == loc, loc.display_name())
+                        .clicked()
+                    {
+                        self.locale = loc;
+                        ui.close();
+                    }
                 }
             });
-
-        if let Some(err) = self.chat_error.clone() {
-            ui.horizontal(|ui| {
-                ui.colored_label(err_color, format!("Error: {err}"));
-                if ui.button("LLM Setup").clicked() {
-                    self.goto(Page::LlmSettings, 0);
+            ui.menu_button(tid(l, "menu.insert", "Insert"), |ui| {
+                if ui
+                    .button(tid(l, "menu.insert.email", "Email Snippet"))
+                    .clicked()
+                {
+                    self.pattern =
+                        r"(?P<user>[A-Za-z0-9._%+-]+)@(?P<host>[A-Za-z0-9.-]+)\.(?P<tld>[A-Za-z]{2,})"
+                            .to_string();
+                    self.haystack =
+                        "From: alice@example.com\nCc: bob@studio.org".to_string();
+                    ui.close();
+                }
+                if ui
+                    .button(tid(l, "menu.insert.log_line", "Log-Line Snippet"))
+                    .clicked()
+                {
+                    self.pattern =
+                        r"(?P<date>\d{4}-\d{2}-\d{2}) \[(?P<level>INFO|WARN|ERROR)\] (?P<msg>.+)"
+                            .to_string();
+                    self.haystack =
+                        "2026-12-15 [INFO] booted\n2026-12-15 [ERROR] timeout".to_string();
+                    ui.close();
+                }
+                if ui
+                    .button(tid(l, "menu.insert.evil_redos", "Evil ReDoS Demo (a+)+$"))
+                    .clicked()
+                {
+                    self.pattern = r"(a+)+$".to_string();
+                    self.goto(Page::Backtrack, 0);
+                    ui.close();
                 }
             });
-        }
-
-        ui.separator();
-        let mut trigger_send = false;
-        ui.horizontal(|ui| {
-            let resp = ui.add_enabled(
-                !self.chat_busy,
-                egui::TextEdit::singleline(&mut self.chat_input)
-                    .desired_width(ui.available_width() - 72.0)
-                    .hint_text("Ask about your regex pattern..."),
-            );
-            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                trigger_send = true;
-            }
-            if ui
-                .add_enabled(!self.chat_busy, egui::Button::new("Send"))
-                .clicked()
-            {
-                trigger_send = true;
-            }
+            ui.menu_button(tid(l, "menu.modify", "Modify"), |ui| {
+                if ui
+                    .button(tid(l, "menu.modify.anchor", "Anchor Pattern (\\A...\\z)"))
+                    .clicked()
+                {
+                    if !self.pattern.starts_with("\\A") {
+                        self.pattern = format!("\\A(?:{})\\z", self.pattern);
+                    }
+                    ui.close();
+                }
+            });
+            ui.menu_button(tid(l, "menu.commands", "Commands"), |ui| {
+                if ui
+                    .button(tid(l, "menu.commands.palette", "Command Palette (Ctrl+K)"))
+                    .clicked()
+                {
+                    self.show_palette = true;
+                    ui.close();
+                }
+                if ui
+                    .button(tid(l, "menu.commands.refresh_status", "Refresh Status"))
+                    .clicked()
+                {
+                    self.run(Command::Status);
+                    ui.close();
+                }
+                if ui
+                    .button(tid(
+                        l,
+                        "menu.commands.check_backtrack",
+                        "Check Backtracking Risk",
+                    ))
+                    .clicked()
+                {
+                    self.run(Command::CheckBacktrack {
+                        pattern: self.pattern.clone(),
+                    });
+                    self.sync_live_analysis();
+                    self.goto(Page::Backtrack, 0);
+                    ui.close();
+                }
+                if ui
+                    .button(tid(l, "menu.commands.sync_live", "Sync Live Analysis"))
+                    .clicked()
+                {
+                    self.last_eval_key.clear();
+                    self.sync_live_analysis();
+                    self.status_line = "Live analysis refreshed.".to_string();
+                    ui.close();
+                }
+                if ui
+                    .button(tid(
+                        l,
+                        "menu.commands.refresh_saves",
+                        "Refresh Saved Sessions",
+                    ))
+                    .clicked()
+                {
+                    self.run(Command::ListSaves);
+                    self.refresh_saved_sessions();
+                    ui.close();
+                }
+            });
+            ui.menu_button(tid(l, "menu.window", "Window"), |ui| {
+                for (id, fallback, page) in [
+                    ("sidebar.studio", "1. Live Studio", Page::Tracer),
+                    ("sidebar.replace", "2. Replace & Export", Page::Groups),
+                    ("sidebar.backtrack", "3. Backtrack Lab", Page::Backtrack),
+                    ("sidebar.pipeline", "4. Byte Pipeline", Page::Pipeline),
+                    ("sidebar.testgen", "5. Test Generator", Page::TestGen),
+                    ("sidebar.assistant.chat", "Assistant Chat", Page::Chat),
+                    (
+                        "sidebar.assistant.llm_setup",
+                        "LLM Setup",
+                        Page::LlmSettings,
+                    ),
+                ] {
+                    if ui.button(tid(l, id, fallback)).clicked() {
+                        self.goto(page, 0);
+                        ui.close();
+                    }
+                }
+            });
+            ui.menu_button(tid(l, "menu.help", "Help"), |ui| {
+                if ui
+                    .button(tid(l, "menu.help.guide", "User Guide (F1)"))
+                    .clicked()
+                {
+                    self.goto(Page::Help, 0);
+                    ui.close();
+                }
+                if ui
+                    .button(tid(l, "menu.commands.palette", "Command Palette (Ctrl+K)"))
+                    .clicked()
+                {
+                    self.show_palette = true;
+                    ui.close();
+                }
+                if ui
+                    .button(tid(l, "menu.help.shortcuts", "Keyboard Shortcuts"))
+                    .clicked()
+                {
+                    self.show_shortcuts = true;
+                    ui.close();
+                }
+                if ui
+                    .button(tid(l, "menu.help.licenses", "Licenses"))
+                    .clicked()
+                {
+                    self.show_licenses = true;
+                    ui.close();
+                }
+                if ui.button(tid(l, "menu.help.about", "About")).clicked() {
+                    self.show_about = true;
+                    ui.close();
+                }
+            });
         });
-        if trigger_send {
-            self.send_chat_message();
-        }
     }
 
     fn render_help(&mut self, ui: &mut egui::Ui) {
@@ -622,6 +554,7 @@ impl eframe::App for RegexCraftApp {
         apply_app_theme(&ctx, self.dark_mode);
         self.handle_shortcuts(&ctx);
         let pal = palette(self.dark_mode);
+        let l = self.locale;
 
         egui::Panel::top("menu_bar").show(ui, |ui| {
             self.render_menu_bar(ui);
@@ -630,18 +563,17 @@ impl eframe::App for RegexCraftApp {
             ui.horizontal(|ui| {
                 ui.label(&self.status_line);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(
-                        RichText::new(format!("Zoom: {:.0}%", self.zoom_factor * 100.0))
-                            .color(pal.text_muted)
-                            .size(11.5),
-                    );
+                    let pct = format!("{:.0}", self.zoom_factor * 100.0);
+                    let zoom_lbl =
+                        i18n_fmt(tid(l, "ui.common.zoom", "Zoom: {pct}%"), &[("pct", &pct)]);
+                    ui.label(RichText::new(zoom_lbl).color(pal.text_muted).size(11.5));
                 });
             });
         });
 
         egui::Panel::left("sidebar")
-            .default_size(210.0)
-            .min_size(185.0)
+            .default_size(220.0)
+            .min_size(190.0)
             .frame(
                 egui::Frame::new()
                     .fill(pal.sidebar_bg)
@@ -650,23 +582,37 @@ impl eframe::App for RegexCraftApp {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("RegexCraft")
+                        RichText::new(tid(l, "product.name", "RegexCraft"))
                             .strong()
                             .size(18.0)
                             .color(pal.accent),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let theme_lbl = if self.dark_mode { "Light" } else { "Dark" };
+                        let theme_lbl = if self.dark_mode {
+                            tid(l, "ui.theme.light", "Light")
+                        } else {
+                            tid(l, "ui.theme.dark", "Dark")
+                        };
                         if ui.small_button(theme_lbl).clicked() {
                             self.dark_mode = !self.dark_mode;
                         }
                     });
                 });
-                ui.label(
-                    RichText::new(format!("v{APP_VERSION} | {}", self.locale.label()))
-                        .color(pal.text_muted)
-                        .size(11.5),
-                );
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(format!("v{APP_VERSION}"))
+                            .color(pal.text_muted)
+                            .size(11.5),
+                    );
+                    egui::ComboBox::from_id_salt("sidebar_locale_picker")
+                        .width(96.0)
+                        .selected_text(self.locale.display_name())
+                        .show_ui(ui, |ui| {
+                            for loc in Lang::OFFERED {
+                                ui.selectable_value(&mut self.locale, loc, loc.display_name());
+                            }
+                        });
+                });
                 ui.separator();
 
                 egui::ScrollArea::vertical().show(ui, |ui| {
@@ -707,26 +653,32 @@ impl eframe::App for RegexCraftApp {
                 Page::Backtrack => workbench::render_backtrack_lab(self, ui),
                 Page::Pipeline => workbench::render_byte_pipeline(self, ui),
                 Page::TestGen => workbench::render_testgen_lab(self, ui),
-                Page::Chat => self.render_chat(ui),
-                Page::LlmSettings => self.llm_settings.render(ui, self.dark_mode),
+                Page::Chat => chat_view::render_chat_page(self, ui),
+                Page::LlmSettings => self.llm_settings.render(ui, self.dark_mode, self.locale),
                 Page::Help => self.render_help(ui),
             });
         });
 
+        let close_lbl = tid(l, "ui.common.close", "Close");
         if self.show_palette {
-            egui::Window::new("Command Palette").show(&ctx, |ui| {
+            egui::Window::new(tid(l, "dialog.palette", "Command Palette")).show(&ctx, |ui| {
                 ui.text_edit_singleline(&mut self.palette_query);
                 let q = self.palette_query.to_ascii_lowercase();
-                for (label, page) in [
-                    ("Live Studio (Highlight & Explain)", Page::Tracer),
-                    ("Replace & Code Export", Page::Groups),
-                    ("Backtrack / ReDoS Lab", Page::Backtrack),
-                    ("Byte Pipeline", Page::Pipeline),
-                    ("Test Generator", Page::TestGen),
-                    ("Assistant Chat", Page::Chat),
-                    ("LLM Setup", Page::LlmSettings),
-                    ("User Guide", Page::Help),
+                for (id, fallback, page) in [
+                    ("sidebar.studio", "1. Live Studio", Page::Tracer),
+                    ("sidebar.replace", "2. Replace & Export", Page::Groups),
+                    ("sidebar.backtrack", "3. Backtrack Lab", Page::Backtrack),
+                    ("sidebar.pipeline", "4. Byte Pipeline", Page::Pipeline),
+                    ("sidebar.testgen", "5. Test Generator", Page::TestGen),
+                    ("sidebar.assistant.chat", "Assistant Chat", Page::Chat),
+                    (
+                        "sidebar.assistant.llm_setup",
+                        "LLM Setup",
+                        Page::LlmSettings,
+                    ),
+                    ("sidebar.assistant.help", "User Guide (F1)", Page::Help),
                 ] {
+                    let label = tid(l, id, fallback);
                     if (q.is_empty() || label.to_ascii_lowercase().contains(&q))
                         && ui.button(label).clicked()
                     {
@@ -734,40 +686,44 @@ impl eframe::App for RegexCraftApp {
                         self.show_palette = false;
                     }
                 }
-                if ui.button("Close").clicked() {
+                if ui.button(close_lbl).clicked() {
                     self.show_palette = false;
                 }
             });
         }
         if self.show_shortcuts {
-            egui::Window::new("Keyboard Shortcuts").show(&ctx, |ui| {
+            egui::Window::new(tid(l, "dialog.shortcuts", "Keyboard Shortcuts")).show(&ctx, |ui| {
                 ui.label("Ctrl+K: Command Palette");
                 ui.label("F1: User Guide");
                 ui.label("Ctrl+MouseWheel: zoom the UI (75% - 175%)");
                 ui.label("Enter (in Chat): send message");
-                if ui.button("Close").clicked() {
+                if ui.button(close_lbl).clicked() {
                     self.show_shortcuts = false;
                 }
             });
         }
         if self.show_licenses {
-            egui::Window::new("Licenses").show(&ctx, |ui| {
+            egui::Window::new(tid(l, "dialog.licenses", "Licenses")).show(&ctx, |ui| {
                 egui::ScrollArea::vertical()
                     .max_height(300.0)
                     .show(ui, |ui| {
                         ui.label(ATTRIBUTION_MD);
                     });
-                if ui.button("Close").clicked() {
+                if ui.button(close_lbl).clicked() {
                     self.show_licenses = false;
                 }
             });
         }
         if self.show_about {
-            egui::Window::new("About RegexCraft").show(&ctx, |ui| {
+            egui::Window::new(tid(l, "dialog.about", "About RegexCraft")).show(&ctx, |ui| {
                 ui.heading(format!("RegexCraft Studio v{APP_VERSION}"));
-                ui.label("Offline live regex studio, AST explainer, ReDoS lab, byte pipeline, and fleet LLM assistant.");
+                ui.label(tid(
+                    l,
+                    "product.tagline",
+                    "Offline live regex studio, AST explainer, ReDoS lab, byte pipeline, and fleet LLM assistant.",
+                ));
                 ui.label("Dual-licensed under MIT OR Apache-2.0.");
-                if ui.button("Close").clicked() {
+                if ui.button(close_lbl).clicked() {
                     self.show_about = false;
                 }
             });

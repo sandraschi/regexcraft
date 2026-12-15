@@ -1,34 +1,35 @@
 //! Hierarchical `SubApp` sidebar registry for RegexCraft's 6 workbenches.
+//!
+//! All titles and labels resolve through `craft-i18n` stable `@id` keys
+//! (supporting English, German with real umlauts, French, and Spanish).
 
-use crate::app::{AppLocale, Page};
+use crate::app::Page;
+use regexcraft_core::{tid, Lang};
 
 #[derive(Debug, Clone, Copy)]
 pub struct SubPage {
     pub page: Page,
     pub sub: usize,
-    pub en: &'static str,
-    pub de: &'static str,
+    pub id: &'static str,
+    pub fallback: &'static str,
 }
 
 impl SubPage {
-    pub fn label(&self, locale: AppLocale) -> &'static str {
-        match locale {
-            AppLocale::En => self.en,
-            AppLocale::De => self.de,
-        }
+    pub fn label(&self, locale: Lang) -> &'static str {
+        tid(locale, self.id, self.fallback)
     }
 }
 
 pub trait SubApp: Sync {
     fn id(&self) -> &'static str;
-    fn title(&self, locale: AppLocale) -> &'static str;
+    fn title(&self, locale: Lang) -> &'static str;
     fn subpages(&self) -> &'static [SubPage];
 }
 
 struct CraftWorkbench {
     id: &'static str,
-    en: &'static str,
-    de: &'static str,
+    title_id: &'static str,
+    fallback: &'static str,
     subpages: &'static [SubPage],
 }
 
@@ -37,11 +38,8 @@ impl SubApp for CraftWorkbench {
         self.id
     }
 
-    fn title(&self, locale: AppLocale) -> &'static str {
-        match locale {
-            AppLocale::En => self.en,
-            AppLocale::De => self.de,
-        }
+    fn title(&self, locale: Lang) -> &'static str {
+        tid(locale, self.title_id, self.fallback)
     }
 
     fn subpages(&self) -> &'static [SubPage] {
@@ -53,20 +51,20 @@ const STUDIO_SUBS: &[SubPage] = &[
     SubPage {
         page: Page::Tracer,
         sub: 0,
-        en: "Explain & Highlight",
-        de: "Erklaeren & Markieren",
+        id: "sidebar.studio.explain",
+        fallback: "Explain & Highlight",
     },
     SubPage {
         page: Page::Tracer,
         sub: 1,
-        en: "All Matches & Groups",
-        de: "Alle Treffer & Gruppen",
+        id: "sidebar.studio.matches",
+        fallback: "All Matches & Groups",
     },
     SubPage {
         page: Page::Tracer,
         sub: 2,
-        en: "Step Trace",
-        de: "Schritt-Ablauf",
+        id: "sidebar.studio.trace",
+        fallback: "Step Trace",
     },
 ];
 
@@ -74,94 +72,94 @@ const REPLACE_SUBS: &[SubPage] = &[
     SubPage {
         page: Page::Groups,
         sub: 0,
-        en: "Find & Replace",
-        de: "Suchen & Ersetzen",
+        id: "sidebar.replace.find_replace",
+        fallback: "Find & Replace",
     },
     SubPage {
         page: Page::Groups,
         sub: 1,
-        en: "Code Export & Saves",
-        de: "Code-Export & Sitzungen",
+        id: "sidebar.replace.export_saves",
+        fallback: "Code Export & Saves",
     },
 ];
 
 const BACKTRACK_SUBS: &[SubPage] = &[SubPage {
     page: Page::Backtrack,
     sub: 0,
-    en: "ReDoS Risk & Probe",
-    de: "ReDoS-Risiko & Pruefung",
+    id: "sidebar.backtrack.probe",
+    fallback: "ReDoS Risk & Probe",
 }];
 
 const PIPELINE_SUBS: &[SubPage] = &[SubPage {
     page: Page::Pipeline,
     sub: 0,
-    en: "Transform Chain",
-    de: "Transformationskette",
+    id: "sidebar.pipeline.chain",
+    fallback: "Transform Chain",
 }];
 
 const TESTGEN_SUBS: &[SubPage] = &[SubPage {
     page: Page::TestGen,
     sub: 0,
-    en: "Match & Near-Miss",
-    de: "Treffer & Gegenbeispiele",
+    id: "sidebar.testgen.cases",
+    fallback: "Match & Near-Miss",
 }];
 
 const ASSISTANT_SUBS: &[SubPage] = &[
     SubPage {
         page: Page::Chat,
         sub: 0,
-        en: "Assistant Chat",
-        de: "Assistent-Chat",
+        id: "sidebar.assistant.chat",
+        fallback: "Assistant Chat",
     },
     SubPage {
         page: Page::LlmSettings,
         sub: 0,
-        en: "LLM Setup",
-        de: "LLM-Einstellungen",
+        id: "sidebar.assistant.llm_setup",
+        fallback: "LLM Setup",
     },
     SubPage {
         page: Page::Help,
         sub: 0,
-        en: "User Guide (F1)",
-        de: "Handbuch (F1)",
+        id: "sidebar.assistant.help",
+        fallback: "User Guide (F1)",
     },
 ];
 
 static WORKBENCHES: [CraftWorkbench; 6] = [
     CraftWorkbench {
         id: "studio",
-        en: "1. Live Studio",
-        de: "1. Live-Studio",
+        title_id: "sidebar.studio",
+        fallback: "1. Live Studio",
         subpages: STUDIO_SUBS,
     },
     CraftWorkbench {
         id: "replace",
-        en: "2. Replace & Export",
-        de: "2. Ersetzen & Export",
+        title_id: "sidebar.replace",
+        fallback: "2. Replace & Export",
         subpages: REPLACE_SUBS,
     },
     CraftWorkbench {
         id: "backtrack",
-        en: "3. Backtrack Lab",
-        de: "3. Backtrack-Labor",
+        title_id: "sidebar.backtrack",
+        fallback: "3. Backtrack Lab",
         subpages: BACKTRACK_SUBS,
     },
     CraftWorkbench {
         id: "pipeline",
-        en: "4. Byte Pipeline",
-        de: "4. Byte-Pipeline",
+        title_id: "sidebar.pipeline",
+        fallback: "4. Byte Pipeline",
         subpages: PIPELINE_SUBS,
     },
     CraftWorkbench {
         id: "testgen",
-        en: "5. Test Generator",
-        de: "5. Test-Generator",
+        title_id: "sidebar.testgen",
+        fallback: "5. Test Generator",
         subpages: TESTGEN_SUBS,
     },
     CraftWorkbench {
         id: "assistant",
-        en: "6. Assistant & Help",
-        de: "6. Assistent & Hilfe",
+        title_id: "sidebar.assistant",
+        fallback: "6. Assistant & Help",
         subpages: ASSISTANT_SUBS,
     },
 ];
