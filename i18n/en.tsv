@@ -1,0 +1,151 @@
+# English source catalog for RegexCraft (CRAFT_I18N_STANDARD v2).
+# Columns separated by TAB: @id <TAB> stable.id <TAB> English text
+@id	language.name	English
+@id	product.name	RegexCraft
+@id	product.tagline	Offline live regex studio, AST explainer, ReDoS lab, byte pipeline, and fleet LLM assistant.
+@id	menu.file	File
+@id	menu.file.save_sqlite	Save Sessions to SQLite
+@id	menu.file.reset_demo	Reset Demo Pattern
+@id	menu.edit	Edit
+@id	menu.edit.clear_haystack	Clear Haystack
+@id	menu.edit.llm_setup	LLM Setup...
+@id	menu.view	View
+@id	menu.view.light_theme	Switch to Light Theme
+@id	menu.view.dark_theme	Switch to Dark Theme
+@id	menu.view.language	Language
+@id	menu.view.auto_locale	Auto (System)
+@id	menu.insert	Insert
+@id	menu.insert.email	Email Snippet
+@id	menu.insert.log_line	Log-Line Snippet
+@id	menu.insert.evil_redos	Evil ReDoS Demo (a+)+$
+@id	menu.modify	Modify
+@id	menu.modify.anchor	Anchor Pattern (\\A...\\z)
+@id	menu.commands	Commands
+@id	menu.commands.palette	Command Palette (Ctrl+K)
+@id	menu.commands.refresh_status	Refresh Status
+@id	menu.commands.check_backtrack	Check Backtracking Risk
+@id	menu.commands.sync_live	Sync Live Analysis
+@id	menu.commands.refresh_saves	Refresh Saved Sessions
+@id	menu.window	Window
+@id	menu.help	Help
+@id	menu.help.guide	User Guide (F1)
+@id	menu.help.shortcuts	Keyboard Shortcuts
+@id	menu.help.licenses	Licenses
+@id	menu.help.about	About
+@id	sidebar.studio	1. Live Studio
+@id	sidebar.studio.explain	Explain & Highlight
+@id	sidebar.studio.matches	All Matches & Groups
+@id	sidebar.studio.trace	Step Trace
+@id	sidebar.replace	2. Replace & Export
+@id	sidebar.replace.find_replace	Find & Replace
+@id	sidebar.replace.export_saves	Code Export & Saves
+@id	sidebar.backtrack	3. Backtrack Lab
+@id	sidebar.backtrack.probe	ReDoS Risk & Probe
+@id	sidebar.pipeline	4. Byte Pipeline
+@id	sidebar.pipeline.chain	Transform Chain
+@id	sidebar.testgen	5. Test Generator
+@id	sidebar.testgen.cases	Match & Near-Miss
+@id	sidebar.assistant	6. Assistant & Help
+@id	sidebar.assistant.chat	Assistant Chat
+@id	sidebar.assistant.llm_setup	LLM Setup
+@id	sidebar.assistant.help	User Guide (F1)
+@id	ui.theme.light	Light
+@id	ui.theme.dark	Dark
+@id	ui.common.clear	Clear
+@id	ui.common.close	Close
+@id	ui.common.copy	Copy
+@id	ui.common.load	Load
+@id	ui.common.refresh	Refresh
+@id	ui.common.send	Send
+@id	ui.common.zoom	Zoom: {pct}%
+@id	studio.kpi.matches	LIVE MATCHES
+@id	studio.kpi.groups	CAPTURE GROUPS
+@id	studio.kpi.risk	REDOS RISK
+@id	studio.kpi.flags	ACTIVE FLAGS
+@id	studio.pattern	Pattern
+@id	studio.valid	VALID
+@id	studio.syntax_error	SYNTAX ERROR
+@id	studio.flags	Flags:
+@id	studio.load_preset	Load preset...
+@id	studio.copy_pattern	Copy pattern
+@id	studio.live_highlights	Live Highlighted Matches
+@id	studio.haystack	Test Text (Haystack -- multiline)
+@id	studio.tab.explain	Explain Pattern
+@id	studio.tab.matches	All Matches & Groups
+@id	studio.tab.trace	Step Trace
+@id	studio.trace.step	Step
+@id	studio.trace.byte	Byte
+@id	studio.trace.char	Char
+@id	studio.trace.action	Action
+@id	replace.title	Find & Replace Preview
+@id	replace.all	Replace all
+@id	replace.copy_output	Copy replaced output
+@id	replace.label	Replacement:
+@id	replace.export_title	Export Code Snippet
+@id	replace.copy_code	Copy code
+@id	replace.saves_title	Saved Sessions (SQLite)
+@id	replace.session_name	Name:
+@id	replace.save_current	Save current
+@id	backtrack.verdict	ReDoS Risk Verdict
+@id	backtrack.findings	Diagnostic findings:
+@id	backtrack.evil_input	Generated evil input:
+@id	backtrack.test_studio	Test in Live Studio
+@id	backtrack.probe_title	Capped Evil-Input Timing Probe (Rust linear-time reference)
+@id	pipeline.title	Byte Pipeline (CyberChef-style Transform Chain)
+@id	pipeline.steps	Steps:
+@id	pipeline.run	Run pipeline
+@id	pipeline.clear_steps	Clear steps
+@id	pipeline.swap	Swap output -> input
+@id	pipeline.copy_output	Copy output
+@id	pipeline.send_haystack	Send output to Regex Haystack
+@id	pipeline.input	Input (multiline)
+@id	pipeline.output	Final Output
+@id	pipeline.intermediate	Step-by-Step Intermediate Results
+@id	testgen.title	Test-Case Generator
+@id	testgen.count	Count:
+@id	testgen.seed	Seed:
+@id	testgen.generate	Generate
+@id	testgen.send_haystack	Send all to Haystack
+@id	testgen.copy_json	Copy JSON
+@id	testgen.must_match	MUST MATCH
+@id	testgen.near_miss	NEAR-MISS (MUST FAIL)
+@id	chat.title	Assistant Chat
+@id	chat.local_private	Local & Private
+@id	chat.cloud_banner	Cloud provider active: chat sends your pattern and haystack to {provider}.
+@id	chat.view_prompt	View prompt
+@id	chat.hide_prompt	Hide prompt
+@id	chat.context_meter	Context ~{used} / {budget} tok
+@id	chat.no_model	No model selected in ~/.craft/ai_config.json.
+@id	chat.open_setup	Open LLM Setup
+@id	chat.thinking	Thinking...
+@id	chat.empty_hint	Ask about your active pattern, capture groups, backtracking risk, or byte pipeline -- or click a quick prompt above.
+@id	chat.input_hint	Ask about your regex pattern...
+@id	chat.you	You
+@id	chat.assistant	Assistant
+@id	chat.use_pattern	Use pattern
+@id	chat.quick.explain	Explain my pattern
+@id	chat.quick.redos	Check ReDoS risk & fix
+@id	chat.quick.tests	Generate 5 test cases
+@id	chat.quick.optimize	Optimize & simplify
+@id	chat.quick.replace	Suggest replacement
+@id	llm.title	LLM Setup & Telemetry
+@id	llm.subtitle	Shared fleet configuration (~/.craft/ai_config.json). Local Ollama / LM Studio or cloud BYOK.
+@id	llm.active_config	Active file config:
+@id	llm.reload_file	Reload file
+@id	llm.provider	Provider:
+@id	llm.endpoint_override	Endpoint override:
+@id	llm.model	Model:
+@id	llm.refresh_models	Refresh models
+@id	llm.api_keys_title	Cloud / Custom API keys (leave empty to keep stored key):
+@id	llm.save_selection	Save selection
+@id	llm.test_connection	Test connection
+@id	llm.save_transcripts	Save chat transcripts locally (%LOCALAPPDATA%\\regexcraft\\chat)
+@id	llm.vram_title	Ollama VRAM & Residents
+@id	llm.refresh_vram	Refresh VRAM
+@id	llm.evict_all	Evict all Ollama models
+@id	llm.mcp_title	Agentic DE Coop (MCP)
+@id	llm.mcp_subtitle	Use RegexCraft tools directly from Antigravity, Claude, or Cursor without any separate LLM API key:
+@id	dialog.palette	Command Palette
+@id	dialog.shortcuts	Keyboard Shortcuts
+@id	dialog.licenses	Licenses
+@id	dialog.about	About RegexCraft

@@ -1,0 +1,151 @@
+# German catalog for RegexCraft (machine translation, unreviewed, 2026-12-15).
+# Real German umlauts and sharp-s (Ä Ö Ü ä ö ü ß) -- no ASCII transliteration.
+@id	language.name	Deutsch
+@id	product.name	RegexCraft
+@id	product.tagline	Offline-Regex-Studio mit Live-Hervorhebung, AST-Erklärer, ReDoS-Labor, Byte-Pipeline und lokalem LLM-Assistenten.
+@id	menu.file	Datei
+@id	menu.file.save_sqlite	Sitzungen in SQLite speichern
+@id	menu.file.reset_demo	Demo-Muster zurücksetzen
+@id	menu.edit	Bearbeiten
+@id	menu.edit.clear_haystack	Suchtext leeren
+@id	menu.edit.llm_setup	LLM-Einstellungen...
+@id	menu.view	Ansicht
+@id	menu.view.light_theme	Helles Design aktivieren
+@id	menu.view.dark_theme	Dunkles Design aktivieren
+@id	menu.view.language	Sprache
+@id	menu.view.auto_locale	Automatisch (System)
+@id	menu.insert	Einfügen
+@id	menu.insert.email	E-Mail-Vorlage
+@id	menu.insert.log_line	Logzeilen-Vorlage
+@id	menu.insert.evil_redos	ReDoS-Demo (a+)+$
+@id	menu.modify	Ändern
+@id	menu.modify.anchor	Muster verankern (\\A...\\z)
+@id	menu.commands	Befehle
+@id	menu.commands.palette	Befehlspalette (Strg+K)
+@id	menu.commands.refresh_status	Status aktualisieren
+@id	menu.commands.check_backtrack	Backtracking-Risiko prüfen
+@id	menu.commands.sync_live	Live-Analyse aktualisieren
+@id	menu.commands.refresh_saves	Gespeicherte Sitzungen aktualisieren
+@id	menu.window	Fenster
+@id	menu.help	Hilfe
+@id	menu.help.guide	Handbuch (F1)
+@id	menu.help.shortcuts	Tastenkürzel
+@id	menu.help.licenses	Lizenzen
+@id	menu.help.about	Über RegexCraft
+@id	sidebar.studio	1. Live-Studio
+@id	sidebar.studio.explain	Erklären & Markieren
+@id	sidebar.studio.matches	Alle Treffer & Gruppen
+@id	sidebar.studio.trace	Schritt-Ablauf
+@id	sidebar.replace	2. Ersetzen & Export
+@id	sidebar.replace.find_replace	Suchen & Ersetzen
+@id	sidebar.replace.export_saves	Code-Export & Sitzungen
+@id	sidebar.backtrack	3. Backtrack-Labor
+@id	sidebar.backtrack.probe	ReDoS-Risiko & Prüfung
+@id	sidebar.pipeline	4. Byte-Pipeline
+@id	sidebar.pipeline.chain	Transformationskette
+@id	sidebar.testgen	5. Test-Generator
+@id	sidebar.testgen.cases	Treffer & Gegenbeispiele
+@id	sidebar.assistant	6. Assistent & Hilfe
+@id	sidebar.assistant.chat	Assistent-Chat
+@id	sidebar.assistant.llm_setup	LLM-Einstellungen
+@id	sidebar.assistant.help	Handbuch (F1)
+@id	ui.theme.light	Hell
+@id	ui.theme.dark	Dunkel
+@id	ui.common.clear	Leeren
+@id	ui.common.close	Schließen
+@id	ui.common.copy	Kopieren
+@id	ui.common.load	Laden
+@id	ui.common.refresh	Aktualisieren
+@id	ui.common.send	Senden
+@id	ui.common.zoom	Zoom: {pct}%
+@id	studio.kpi.matches	LIVE-TREFFER
+@id	studio.kpi.groups	ERFASSUNGSGRUPPEN
+@id	studio.kpi.risk	REDOS-RISIKO
+@id	studio.kpi.flags	AKTIVE FLAGS
+@id	studio.pattern	Muster
+@id	studio.valid	GÜLTIG
+@id	studio.syntax_error	SYNTAXFEHLER
+@id	studio.flags	Flags:
+@id	studio.load_preset	Vorlage laden...
+@id	studio.copy_pattern	Muster kopieren
+@id	studio.live_highlights	Hervorgehobene Treffer
+@id	studio.haystack	Suchtext (Haystack -- mehrzeilig)
+@id	studio.tab.explain	Muster erklären
+@id	studio.tab.matches	Alle Treffer & Gruppen
+@id	studio.tab.trace	Schritt-Ablauf
+@id	studio.trace.step	Schritt
+@id	studio.trace.byte	Byte
+@id	studio.trace.char	Zeichen
+@id	studio.trace.action	Aktion
+@id	replace.title	Suchen & Ersetzen (Vorschau)
+@id	replace.all	Alle ersetzen
+@id	replace.copy_output	Ergebnis kopieren
+@id	replace.label	Ersetzung:
+@id	replace.export_title	Code-Snippet exportieren
+@id	replace.copy_code	Code kopieren
+@id	replace.saves_title	Gespeicherte Sitzungen (SQLite)
+@id	replace.session_name	Name:
+@id	replace.save_current	Aktuelles speichern
+@id	backtrack.verdict	ReDoS-Risikobewertung
+@id	backtrack.findings	Befunde:
+@id	backtrack.evil_input	Erzeugte Stresseingabe:
+@id	backtrack.test_studio	Im Live-Studio testen
+@id	backtrack.probe_title	Gekappte Laufzeitprüfung (Rust Linearzeit-Referenz)
+@id	pipeline.title	Byte-Pipeline (Transformationskette im CyberChef-Stil)
+@id	pipeline.steps	Schritte:
+@id	pipeline.run	Pipeline ausführen
+@id	pipeline.clear_steps	Schritte leeren
+@id	pipeline.swap	Ausgabe -> Eingabe
+@id	pipeline.copy_output	Ausgabe kopieren
+@id	pipeline.send_haystack	Ausgabe als Suchtext übernehmen
+@id	pipeline.input	Eingabe (mehrzeilig)
+@id	pipeline.output	Endergebnis
+@id	pipeline.intermediate	Zwischenschritte
+@id	testgen.title	Testfall-Generator
+@id	testgen.count	Anzahl:
+@id	testgen.seed	Startwert:
+@id	testgen.generate	Erzeugen
+@id	testgen.send_haystack	Alle in Suchtext übernehmen
+@id	testgen.copy_json	JSON kopieren
+@id	testgen.must_match	MUSS TREFFEN
+@id	testgen.near_miss	GEGENBEISPIEL (DARF NICHT TREFFEN)
+@id	chat.title	Assistent-Chat
+@id	chat.local_private	Lokal & Privat
+@id	chat.cloud_banner	Cloud-Anbieter aktiv: Chat sendet Muster und Suchtext an {provider}.
+@id	chat.view_prompt	Prompt anzeigen
+@id	chat.hide_prompt	Prompt ausblenden
+@id	chat.context_meter	Kontext ~{used} / {budget} Tok
+@id	chat.no_model	Kein Modell in ~/.craft/ai_config.json ausgewählt.
+@id	chat.open_setup	LLM-Einstellungen öffnen
+@id	chat.thinking	Denkt nach...
+@id	chat.empty_hint	Frage nach dem aktiven Muster, Gruppen, Backtracking-Risiko oder Byte-Pipeline -- oder klicke oben auf eine Schnellfrage.
+@id	chat.input_hint	Frage zu deinem Regex-Muster...
+@id	chat.you	Du
+@id	chat.assistant	Assistent
+@id	chat.use_pattern	Muster übernehmen
+@id	chat.quick.explain	Muster erklären
+@id	chat.quick.redos	ReDoS prüfen & beheben
+@id	chat.quick.tests	5 Testfälle erzeugen
+@id	chat.quick.optimize	Optimieren & vereinfachen
+@id	chat.quick.replace	Ersetzung vorschlagen
+@id	llm.title	LLM-Einstellungen & Telemetrie
+@id	llm.subtitle	Gemeinsame Flottenkonfiguration (~/.craft/ai_config.json). Lokales Ollama / LM Studio oder Cloud BYOK.
+@id	llm.active_config	Aktive Dateikonfiguration:
+@id	llm.reload_file	Datei neu laden
+@id	llm.provider	Anbieter:
+@id	llm.endpoint_override	Endpunkt-Überschreibung:
+@id	llm.model	Modell:
+@id	llm.refresh_models	Modelle aktualisieren
+@id	llm.api_keys_title	Cloud- / Custom-API-Schlüssel (leer lassen zum Behalten):
+@id	llm.save_selection	Auswahl speichern
+@id	llm.test_connection	Verbindung testen
+@id	llm.save_transcripts	Chat-Protokolle lokal speichern (%LOCALAPPDATA%\\regexcraft\\chat)
+@id	llm.vram_title	Ollama-VRAM & geladene Modelle
+@id	llm.refresh_vram	VRAM aktualisieren
+@id	llm.evict_all	Alle Ollama-Modelle entladen
+@id	llm.mcp_title	Agentic-DE-Kooperation (MCP)
+@id	llm.mcp_subtitle	Nutze RegexCraft-Werkzeuge direkt aus Antigravity, Claude oder Cursor ohne eigenen API-Schlüssel:
+@id	dialog.palette	Befehlspalette
+@id	dialog.shortcuts	Tastenkürzel
+@id	dialog.licenses	Lizenzen
+@id	dialog.about	Über RegexCraft

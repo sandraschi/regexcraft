@@ -1,0 +1,150 @@
+# French catalog for RegexCraft (machine translation, unreviewed, 2026-12-15).
+@id	language.name	Français
+@id	product.name	RegexCraft
+@id	product.tagline	Studio regex hors ligne avec surbrillance en direct, analyseur AST, labo ReDoS, pipeline binaire et assistant LLM.
+@id	menu.file	Fichier
+@id	menu.file.save_sqlite	Enregistrer dans SQLite
+@id	menu.file.reset_demo	Réinitialiser le motif démo
+@id	menu.edit	Édition
+@id	menu.edit.clear_haystack	Effacer le texte
+@id	menu.edit.llm_setup	Configuration LLM...
+@id	menu.view	Affichage
+@id	menu.view.light_theme	Passer au thème clair
+@id	menu.view.dark_theme	Passer au thème sombre
+@id	menu.view.language	Langue
+@id	menu.view.auto_locale	Auto (Système)
+@id	menu.insert	Insérer
+@id	menu.insert.email	Modèle e-mail
+@id	menu.insert.log_line	Modèle ligne de log
+@id	menu.insert.evil_redos	Démo ReDoS (a+)+$
+@id	menu.modify	Modifier
+@id	menu.modify.anchor	Ancrer le motif (\\A...\\z)
+@id	menu.commands	Commandes
+@id	menu.commands.palette	Palette de commandes (Ctrl+K)
+@id	menu.commands.refresh_status	Actualiser le statut
+@id	menu.commands.check_backtrack	Vérifier le risque ReDoS
+@id	menu.commands.sync_live	Synchroniser l'analyse
+@id	menu.commands.refresh_saves	Actualiser les sessions
+@id	menu.window	Fenêtre
+@id	menu.help	Aide
+@id	menu.help.guide	Guide utilisateur (F1)
+@id	menu.help.shortcuts	Raccourcis clavier
+@id	menu.help.licenses	Licences
+@id	menu.help.about	À propos
+@id	sidebar.studio	1. Studio en direct
+@id	sidebar.studio.explain	Expliquer & Surligner
+@id	sidebar.studio.matches	Correspondances & Groupes
+@id	sidebar.studio.trace	Trace pas à pas
+@id	sidebar.replace	2. Remplacer & Exporter
+@id	sidebar.replace.find_replace	Rechercher & Remplacer
+@id	sidebar.replace.export_saves	Export de code & Sessions
+@id	sidebar.backtrack	3. Labo Backtrack
+@id	sidebar.backtrack.probe	Risque ReDoS & Sonde
+@id	sidebar.pipeline	4. Pipeline d'octets
+@id	sidebar.pipeline.chain	Chaîne de transformation
+@id	sidebar.testgen	5. Générateur de tests
+@id	sidebar.testgen.cases	Cas valides & Limites
+@id	sidebar.assistant	6. Assistant & Aide
+@id	sidebar.assistant.chat	Chat Assistant
+@id	sidebar.assistant.llm_setup	Configuration LLM
+@id	sidebar.assistant.help	Guide utilisateur (F1)
+@id	ui.theme.light	Clair
+@id	ui.theme.dark	Sombre
+@id	ui.common.clear	Effacer
+@id	ui.common.close	Fermer
+@id	ui.common.copy	Copier
+@id	ui.common.load	Charger
+@id	ui.common.refresh	Actualiser
+@id	ui.common.send	Envoyer
+@id	ui.common.zoom	Zoom : {pct}%
+@id	studio.kpi.matches	CORRESPONDANCES
+@id	studio.kpi.groups	GROUPES
+@id	studio.kpi.risk	RISQUE REDOS
+@id	studio.kpi.flags	DRAPEAUX ACTIFS
+@id	studio.pattern	Motif
+@id	studio.valid	VALIDE
+@id	studio.syntax_error	ERREUR DE SYNTAXE
+@id	studio.flags	Drapeaux :
+@id	studio.load_preset	Charger un modèle...
+@id	studio.copy_pattern	Copier le motif
+@id	studio.live_highlights	Correspondances surlignées
+@id	studio.haystack	Texte de test (multiligne)
+@id	studio.tab.explain	Expliquer le motif
+@id	studio.tab.matches	Correspondances & Groupes
+@id	studio.tab.trace	Trace pas à pas
+@id	studio.trace.step	Étape
+@id	studio.trace.byte	Octet
+@id	studio.trace.char	Car.
+@id	studio.trace.action	Action
+@id	replace.title	Aperçu Rechercher & Remplacer
+@id	replace.all	Tout remplacer
+@id	replace.copy_output	Copier le résultat
+@id	replace.label	Remplacement :
+@id	replace.export_title	Exporter l'extrait de code
+@id	replace.copy_code	Copier le code
+@id	replace.saves_title	Sessions enregistrées (SQLite)
+@id	replace.session_name	Nom :
+@id	replace.save_current	Enregistrer
+@id	backtrack.verdict	Verdict de risque ReDoS
+@id	backtrack.findings	Observations :
+@id	backtrack.evil_input	Entrée de test hostile :
+@id	backtrack.test_studio	Tester dans le Studio
+@id	backtrack.probe_title	Sonde temporelle bornée (référence linéaire Rust)
+@id	pipeline.title	Pipeline d'octets (chaîne style CyberChef)
+@id	pipeline.steps	Étapes :
+@id	pipeline.run	Exécuter le pipeline
+@id	pipeline.clear_steps	Effacer les étapes
+@id	pipeline.swap	Sortie -> Entrée
+@id	pipeline.copy_output	Copier la sortie
+@id	pipeline.send_haystack	Envoyer vers le texte de test
+@id	pipeline.input	Entrée (multiligne)
+@id	pipeline.output	Sortie finale
+@id	pipeline.intermediate	Résultats intermédiaires
+@id	testgen.title	Générateur de cas de test
+@id	testgen.count	Nombre :
+@id	testgen.seed	Graine :
+@id	testgen.generate	Générer
+@id	testgen.send_haystack	Envoyer vers le texte de test
+@id	testgen.copy_json	Copier JSON
+@id	testgen.must_match	DOIT CORRESPONDRE
+@id	testgen.near_miss	CONTRE-EXEMPLE (DOIT ÉCHOUER)
+@id	chat.title	Chat Assistant
+@id	chat.local_private	Local & Privé
+@id	chat.cloud_banner	Fournisseur cloud actif : le chat envoie le motif et le texte à {provider}.
+@id	chat.view_prompt	Voir le prompt
+@id	chat.hide_prompt	Masquer le prompt
+@id	chat.context_meter	Contexte ~{used} / {budget} tok
+@id	chat.no_model	Aucun modèle sélectionné dans ~/.craft/ai_config.json.
+@id	chat.open_setup	Ouvrir la configuration LLM
+@id	chat.thinking	Réflexion...
+@id	chat.empty_hint	Posez une question sur votre motif, groupes, risque ReDoS ou pipeline -- ou utilisez un raccourci ci-dessus.
+@id	chat.input_hint	Question sur votre expression régulière...
+@id	chat.you	Vous
+@id	chat.assistant	Assistant
+@id	chat.use_pattern	Utiliser ce motif
+@id	chat.quick.explain	Expliquer mon motif
+@id	chat.quick.redos	Vérifier & corriger ReDoS
+@id	chat.quick.tests	Générer 5 tests
+@id	chat.quick.optimize	Optimiser & simplifier
+@id	chat.quick.replace	Suggérer un remplacement
+@id	llm.title	Configuration LLM & Télémétrie
+@id	llm.subtitle	Configuration partagée (~/.craft/ai_config.json). Ollama / LM Studio local ou cloud BYOK.
+@id	llm.active_config	Configuration active :
+@id	llm.reload_file	Recharger le fichier
+@id	llm.provider	Fournisseur :
+@id	llm.endpoint_override	URL personnalisée :
+@id	llm.model	Modèle :
+@id	llm.refresh_models	Actualiser les modèles
+@id	llm.api_keys_title	Clés API Cloud / Custom (laisser vide pour conserver) :
+@id	llm.save_selection	Enregistrer la sélection
+@id	llm.test_connection	Tester la connexion
+@id	llm.save_transcripts	Enregistrer l'historique localement (%LOCALAPPDATA%\\regexcraft\\chat)
+@id	llm.vram_title	VRAM Ollama & Modèles résidents
+@id	llm.refresh_vram	Actualiser VRAM
+@id	llm.evict_all	Décharger tous les modèles Ollama
+@id	llm.mcp_title	Coopération Agentic DE (MCP)
+@id	llm.mcp_subtitle	Utilisez RegexCraft directement depuis Antigravity, Claude ou Cursor sans clé API séparée :
+@id	dialog.palette	Palette de commandes
+@id	dialog.shortcuts	Raccourcis clavier
+@id	dialog.licenses	Licences
+@id	dialog.about	À propos de RegexCraft

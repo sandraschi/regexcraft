@@ -10,6 +10,7 @@
 pub mod db;
 pub mod error;
 pub mod explain;
+pub mod i18n;
 pub mod llm;
 pub mod model;
 
@@ -20,6 +21,7 @@ pub use explain::{
     explain_pattern, find_all_matches, generate_code_snippet, replace_preview, AllMatchesResult,
     CodeLang, ExplainToken, MatchRecord, RegexFlags, ReplaceResult,
 };
+pub use i18n::{fmt as i18n_fmt, tid, Lang};
 pub use llm::{complete_live, redacted_llm_view, store_api_key};
 pub use model::{
     parse_pipeline_steps, supported_pipeline_steps, BacktrackReport, GenTestsResult, GroupEntry,

@@ -30,6 +30,7 @@ hex = "0.4"
 flate2 = "1.0"
 urlencoding = "2.1"
 craft-ai-core = { path = "../aicraft/crates/craft-ai-core" }
+craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "249a41bd9306a1b34330ac94e596a1a8b881378a" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
