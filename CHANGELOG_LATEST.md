@@ -1,9 +1,20 @@
-## RegexCraft v0.2.0 (2026-12-04)
+# RegexCraft v0.3.0
 
-- **Live Regex Studio**: live-as-you-type matching over multiline haystacks with inline `LayoutJob` match highlighting, `VALID` / `SYNTAX ERROR` badge, `i/m/s/x` flag pills, and 6 real-world presets.
-- **AST Pattern Explainer & All Matches**: token-by-token plain-English regex breakdown, multi-match capture-group inspector (numbered + named), and color-coded step trace.
-- **Find & Replace + 6-Language Code Export**: live `$0`/`$1`/`${name}` substitution preview, copy-ready snippets for Rust, Python, JavaScript, Go, PowerShell, and `rg`, plus interactive SQLite Saved Sessions.
-- **Visual Backtrack/ReDoS Lab & CyberChef-Style Byte Pipeline**: horizontal timing bar chart, clickable pipeline step chips (`base64`, `hex`, `gzip`, `url`, `json`), and one-click `Send output to Regex Haystack`.
-- **Midnight Indigo (Dark) & Crisp Slate Paper (Light) Theme**: KPI strip, rounded cards, semantic badges, active sidebar pills, and a native 6-tab interactive User Guide (`F1`) with one-click example loaders.
-- **Fleet LLM Setup & Live Assistant Chat**: `craft-ai-core` integration (`~/.craft/ai_config.json`) supporting 8 providers, live model discovery, Ollama VRAM management, and live async pattern chat.
-- **CLI & MCP `2026-07-28`**: `19` MCP stdio tools (`explain_pattern`, `find_all_matches`, `replace_preview`, and 6 `regexcraft_llm_*` tools added). `21/21` workspace tests passing.
+## What is new
+
+- New: menus and pages in English, German, French and Spanish.
+- New: an assistant chat that knows the current pattern, flags and matches, and says whether your text stays on your PC.
+- New: the language model setup finds local models by itself.
+- Fixed: The programs start on a Windows without the Visual C++ runtime. Before, they needed `VCRUNTIME140.dll` and did not start on a fresh Windows.
+- Fixed: No black console window beside the app, and none flashes up when it asks a model.
+- MCP server: works with clients on an older protocol version.
+
+## Downloads (Windows x64)
+
+- `regexcraft-0.3.0-setup.exe`: installer for your user account, no admin rights needed.
+- `regexcraft-app.exe`: the desktop window.
+- `regexcraft-mcp.exe`: command line and MCP server.
+- `regexcraft-v0.3.0.mcpb`: extension for Claude Desktop.
+- `SHA256SUMS.txt`: checksums.
+
+The files are not code-signed. If Windows SmartScreen warns, choose More info > Run anyway.

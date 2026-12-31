@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased (2026-12-15)
+## 0.3.0 - 2026-12-31
+
+- New: menus and pages in English, German, French and Spanish.
+- New: an assistant chat that knows the current pattern, flags and matches, and says whether your text stays on your PC.
+- New: the language model setup finds local models by itself.
+- Fixed: The programs start on a Windows without the Visual C++ runtime. Before, they needed `VCRUNTIME140.dll` and did not start on a fresh Windows.
+- Fixed: No black console window beside the app, and none flashes up when it asks a model.
+- MCP server: works with clients on an older protocol version.
 
 - **i18n (`CRAFT_I18N_STANDARD`)**: adopted pinned upstream `craft-i18n` (`249a41bd9306a1b34330ac94e596a1a8b881378a`) with `@id` catalogs (`i18n/en.tsv`, `de.tsv`, `fr.tsv`, `es.tsv`, plus `en-XA.tsv` and `ar-XB.tsv`), real German umlauts (`Ä Ö Ü ä ö ü ß`), sidebar + `View -> Language` picker (`Auto (System)` + `EN`/`DE`/`FR`/`ES`), and `docs/i18n.md`.
 - **Assistant Chat (`crates/regexcraft-app/src/chat_view.rs`)**: grounded system prompt (live pattern, flags, match count, ReDoS risk, haystack), clickable provider/model pill, context token meter, View Prompt inspector, Local & Private vs Cloud privacy banner, localized quick-prompt chips, Copy + one-click `Use pattern` extraction from fenced regex replies, and local JSONL transcript persistence.
