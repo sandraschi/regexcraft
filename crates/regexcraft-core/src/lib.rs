@@ -13,6 +13,7 @@ pub mod explain;
 pub mod i18n;
 pub mod llm;
 pub mod model;
+mod quiet;
 
 pub use craft_ai_core;
 pub use db::{default_db_path, list_sessions, load_engine_state, load_session, save_engine_state};
